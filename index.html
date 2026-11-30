@@ -1,0 +1,3174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Simulador de clima top - Simulador Meteorológico</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonte Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Three.js (r128) & OrbitControls com fallback automático -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/three@0.128.0/build/three.min.js';"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" onerror="this.onerror=null;this.src='https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js';"></script>
+
+    <style>
+        :root {
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: #0f172a;
+            user-select: none;
+            -webkit-user-select: none;
+            overscroll-behavior: none;
+        }
+
+        /* Viewport 3D Fullscreen com bloqueio de gestos nativos do navegador no canvas */
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100dvh;
+            z-index: 1;
+            touch-action: none;
+        }
+
+        #canvas-container canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* Glassmorphism Otimizado para Mobile e Desktop */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.84);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+
+        .glass-card {
+            background: rgba(30, 41, 59, 0.74);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+
+        /* Sliders Touch-Friendly (Área de toque ampliada e polegar de 24px) */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 10px;
+            border-radius: 999px;
+            background: rgba(51, 65, 85, 0.95);
+            outline: none;
+            touch-action: pan-y;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #38bdf8;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5), 0 0 10px rgba(56, 189, 248, 0.7);
+            transition: transform 0.12s ease;
+        }
+
+        input[type="range"]:active::-webkit-slider-thumb {
+            transform: scale(1.2);
+        }
+
+        /* Cores individuais dos sliders */
+        #slider-temp::-webkit-slider-thumb { background: #f97316; box-shadow: 0 0 10px rgba(249, 115, 22, 0.75); }
+        #slider-press::-webkit-slider-thumb { background: #38bdf8; box-shadow: 0 0 10px rgba(56, 189, 248, 0.75); }
+        #slider-wind::-webkit-slider-thumb { background: #34d399; box-shadow: 0 0 10px rgba(52, 211, 153, 0.75); }
+        #slider-dir::-webkit-slider-thumb { background: #a78bfa; box-shadow: 0 0 10px rgba(167, 139, 250, 0.75); }
+        #slider-poll::-webkit-slider-thumb { background: #eab308; box-shadow: 0 0 10px rgba(234, 179, 8, 0.75); }
+        #slider-cloud-height::-webkit-slider-thumb { background: #60a5fa; box-shadow: 0 0 10px rgba(96, 165, 250, 0.8); }
+        #slider-storm-rot::-webkit-slider-thumb { background: #c084fc; box-shadow: 0 0 10px rgba(192, 132, 252, 0.8); }
+        #slider-fujita::-webkit-slider-thumb { background: #f43f5e; box-shadow: 0 0 10px rgba(244, 63, 94, 0.85); }
+
+        /* Esconder scrollbar nos chips horizontais mantendo rolagem fluida */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Bottom Sheet Drawer com Estados de Snap */
+        #bottom-sheet {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 30;
+            border-top-left-radius: 24px;
+            border-top-right-radius: 24px;
+            border-bottom: none;
+            padding-bottom: var(--safe-bottom);
+            transition: height 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+            display: flex;
+            flex-direction: column;
+            max-width: 680px;
+            margin: 0 auto;
+        }
+
+        #bottom-sheet.snap-collapsed {
+            height: calc(74px + var(--safe-bottom));
+        }
+
+        #bottom-sheet.snap-half {
+            height: 46dvh;
+        }
+
+        #bottom-sheet.snap-expanded {
+            height: 76dvh;
+        }
+
+        #bottom-sheet.dragging {
+            transition: none;
+        }
+
+        /* Área de arraste da gaveta */
+        #sheet-drag-handle {
+            touch-action: none;
+            cursor: grab;
+        }
+
+        /* Botões de ajuste fino (+/-) com alvo de toque >= 40px */
+        .step-btn {
+            min-width: 38px;
+            min-height: 38px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            background: rgba(51, 65, 85, 0.8);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            color: #f8fafc;
+            font-weight: 700;
+            transition: transform 0.1s ease, background-color 0.15s ease;
+            cursor: pointer;
+        }
+        .step-btn:active {
+            transform: scale(0.92);
+            background: rgba(71, 85, 105, 1);
+        }
+
+        /* Scrollbar estilizada para PC no Bottom Sheet */
+        #sheet-scroll-body::-webkit-scrollbar {
+            width: 6px;
+        }
+        #sheet-scroll-body::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.3);
+            border-radius: 999px;
+        }
+        #sheet-scroll-body::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.35);
+            border-radius: 999px;
+        }
+        #sheet-scroll-body::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.55);
+        }
+
+        /* Barra lateral compacta de controle temporal (Celular e PC) */
+        #time-sidebar {
+            position: fixed;
+            right: 10px;
+            top: calc(106px + var(--safe-top));
+            z-index: 25;
+            transition: transform 0.25s ease, opacity 0.25s ease;
+        }
+        @media (min-width: 768px) {
+            #time-sidebar {
+                right: 18px;
+                top: 50%;
+                transform: translateY(-50%);
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-100">
+
+    <!-- Container 3D Fullscreen -->
+    <div id="canvas-container"></div>
+
+    <!-- Flash de Relâmpago -->
+    <div id="lightning-overlay" class="fixed inset-0 bg-white pointer-events-none opacity-0 transition-opacity duration-75 z-10"></div>
+
+    <!-- ========================================================================= -->
+    <!-- BARRA LATERAL DE CONTROLE DO TEMPO E DATA (1 DE JANEIRO DE 2026)          -->
+    <!-- ========================================================================= -->
+    <aside id="time-sidebar" aria-label="Controle de Tempo e Data" class="glass-panel rounded-2xl p-2 sm:p-2.5 flex flex-col items-center gap-1.5 sm:gap-2 w-[86px] sm:w-[106px] pointer-events-auto shadow-2xl">
+        <!-- Calendário e Relógio -->
+        <div class="w-full text-center border-b border-slate-700/75 pb-1.5">
+            <div class="text-[9px] font-bold uppercase tracking-wider text-sky-400 flex items-center justify-center gap-1">
+                <i class="fa-regular fa-calendar"></i> Data
+            </div>
+            <div id="sim-date-text" class="text-[11px] sm:text-xs font-extrabold text-white mt-0.5 leading-tight">01/01/2026</div>
+            <div id="sim-date-long" class="text-[9px] text-slate-300 font-medium leading-tight">1 Jan 2026</div>
+            <div id="sim-clock-text" class="text-[11px] font-mono font-bold text-amber-300 mt-0.5">08:00</div>
+        </div>
+
+        <!-- Indicador da Velocidade Atual -->
+        <div class="w-full text-center">
+            <span id="time-speed-badge" class="inline-block w-full py-0.5 px-1 rounded-lg text-[10px] sm:text-[11px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-400/40 tracking-tight">
+                1x
+            </span>
+        </div>
+
+        <!-- Botão Grande de Pausar / Retomar -->
+        <button id="btn-time-pause" onclick="toggleTimePause()" title="Pausar / Continuar (Espaço)" aria-label="Pausar ou Continuar Tempo" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 active:scale-95 border border-sky-300/40 flex items-center justify-center text-white shadow-lg transition cursor-pointer">
+            <i id="time-pause-icon" class="fa-solid fa-pause text-lg sm:text-xl"></i>
+        </button>
+
+        <!-- Botões Diminuir (-) e Aumentar (+) Velocidade -->
+        <div class="grid grid-cols-2 gap-1.5 w-full">
+            <button id="btn-time-slower" onclick="changeTimeSpeed(-1)" title="Diminuir Velocidade (-)" aria-label="Diminuir Velocidade do Tempo" class="min-h-[40px] sm:min-h-[44px] rounded-xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 border border-slate-600/70 flex items-center justify-center text-slate-200 transition cursor-pointer">
+                <i class="fa-solid fa-backward-step text-xs sm:text-sm"></i>
+            </button>
+            <button id="btn-time-faster" onclick="changeTimeSpeed(1)" title="Aumentar Velocidade (+)" aria-label="Aumentar Velocidade do Tempo" class="min-h-[40px] sm:min-h-[44px] rounded-xl bg-slate-800/90 hover:bg-slate-700 active:scale-95 border border-slate-600/70 flex items-center justify-center text-slate-200 transition cursor-pointer">
+                <i class="fa-solid fa-forward-step text-xs sm:text-sm"></i>
+            </button>
+        </div>
+
+        <!-- Seletor Rápido de Período do Dia (Amanhecer, Dia, Entardecer, Noite) -->
+        <div class="w-full pt-1 border-t border-slate-700/60">
+            <div id="day-phase-label" class="text-[9px] font-bold text-amber-300 text-center mb-1 truncate">Manhã</div>
+            <div class="grid grid-cols-4 gap-1 w-full">
+                <button type="button" onclick="setTimeOfDay(6)" title="Amanhecer (06:00)" aria-label="Amanhecer" class="h-7 rounded-lg bg-slate-800/90 hover:bg-amber-500/30 active:scale-95 border border-slate-600/60 flex items-center justify-center text-amber-300 text-[10px] transition cursor-pointer">
+                    <i class="fa-solid fa-sun"></i>
+                </button>
+                <button type="button" onclick="setTimeOfDay(12)" title="Meio-dia (12:00)" aria-label="Dia" class="h-7 rounded-lg bg-slate-800/90 hover:bg-sky-500/30 active:scale-95 border border-slate-600/60 flex items-center justify-center text-yellow-300 text-[10px] transition cursor-pointer">
+                    <i class="fa-solid fa-brightness-high fa-sun"></i>
+                </button>
+                <button type="button" onclick="setTimeOfDay(18)" title="Entardecer (18:00)" aria-label="Entardecer" class="h-7 rounded-lg bg-slate-800/90 hover:bg-orange-500/30 active:scale-95 border border-slate-600/60 flex items-center justify-center text-orange-400 text-[10px] transition cursor-pointer">
+                    <i class="fa-solid fa-cloud-sun"></i>
+                </button>
+                <button type="button" onclick="setTimeOfDay(22)" title="Noite (22:00)" aria-label="Noite" class="h-7 rounded-lg bg-slate-800/90 hover:bg-indigo-500/30 active:scale-95 border border-slate-600/60 flex items-center justify-center text-indigo-300 text-[10px] transition cursor-pointer">
+                    <i class="fa-solid fa-moon"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Dica de Atalhos (visível apenas no PC) -->
+        <div class="hidden md:block text-[9px] text-slate-400 text-center leading-tight pt-0.5 border-t border-slate-700/60 w-full">
+            Espaço: Pausar<br>+ / − : Velocidade<br>WASD: Câmera
+        </div>
+    </aside>
+
+    <!-- ========================================================================= -->
+    <!-- HUD SUPERIOR COMPACTO                                                     -->
+    <!-- ========================================================================= -->
+    <header class="fixed top-0 left-0 right-0 z-20 px-2.5 pt-[calc(8px+var(--safe-top))] pointer-events-none flex flex-col gap-1.5 max-w-[680px] mx-auto">
+        <!-- Linha 1: Status Climático Atual + Botões Rápidos -->
+        <div class="glass-panel rounded-2xl px-3 py-1.5 flex items-center justify-between gap-2 pointer-events-auto">
+            <!-- Ícone e Condição Climática -->
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-md">
+                    <i id="weather-main-icon" class="fa-solid fa-sun text-base text-amber-300"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs font-extrabold tracking-tight text-white">Simulador de clima <span class="text-sky-400">top</span></span>
+                        <span id="hud-score-pill" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">0 pts</span>
+                    </div>
+                    <p id="weather-condition-text" class="text-xs font-semibold text-amber-300 truncate">Céu Limpo e Ensolarado</p>
+                </div>
+            </div>
+
+            <!-- Botões Rápidos de Ação (Som, Resetar Câmera, Reconstruir) -->
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btn-audio" aria-label="Som" title="Alternar Áudio" class="w-11 h-11 rounded-xl bg-slate-800/85 hover:bg-slate-700 active:scale-95 border border-slate-700/80 flex items-center justify-center text-slate-200 transition">
+                    <i id="audio-icon" class="fa-solid fa-volume-xmark text-rose-400 text-base"></i>
+                </button>
+                <button id="btn-reset-cam" aria-label="Centralizar Câmera" title="Centralizar Câmera" class="w-11 h-11 rounded-xl bg-slate-800/85 hover:bg-slate-700 active:scale-95 border border-slate-700/80 flex items-center justify-center text-sky-300 transition">
+                    <i class="fa-solid fa-crosshairs text-base"></i>
+                </button>
+                <button id="btn-rebuild-top" aria-label="Reconstruir Vale" title="Reconstruir Vale" class="w-11 h-11 rounded-xl bg-slate-800/85 hover:bg-slate-700 active:scale-95 border border-slate-700/80 flex items-center justify-center text-emerald-300 transition">
+                    <i class="fa-solid fa-hammer text-base"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Linha 2: Faixa Horizontal Deslizável de Telemetria (Chips Compactos) -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pointer-events-auto pb-0.5">
+            <!-- Temperatura -->
+            <div class="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 shrink-0">
+                <i class="fa-solid fa-temperature-half text-orange-400 text-xs"></i>
+                <span class="text-[10px] text-slate-400 font-medium">Temp</span>
+                <span id="tel-temp" class="text-xs font-bold text-white">25.0°C</span>
+            </div>
+
+            <!-- Umidade -->
+            <div class="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 shrink-0">
+                <i class="fa-solid fa-droplet text-sky-400 text-xs"></i>
+                <span class="text-[10px] text-slate-400 font-medium">Umid</span>
+                <span id="tel-humidity" class="text-xs font-bold text-sky-300">45%</span>
+            </div>
+
+            <!-- Granizo -->
+            <div class="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 shrink-0">
+                <i id="tel-hail-icon" class="fa-solid fa-cloud-meatball text-slate-400 text-xs"></i>
+                <span class="text-[10px] text-slate-400 font-medium">Granizo</span>
+                <span id="tel-hail" class="text-xs font-bold text-slate-300">Não</span>
+            </div>
+
+            <!-- Qualidade do Ar -->
+            <div class="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 shrink-0">
+                <i class="fa-solid fa-lungs text-emerald-400 text-xs"></i>
+                <span class="text-[10px] text-slate-400 font-medium">Ar</span>
+                <span id="tel-aqi" class="text-xs font-bold text-emerald-400">92</span>
+            </div>
+
+            <!-- Rios / Gelo -->
+            <div class="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 shrink-0">
+                <i id="tel-water-icon" class="fa-solid fa-water text-sky-400 text-xs"></i>
+                <span id="tel-water" class="text-xs font-bold text-sky-300">Líquido</span>
+            </div>
+
+            <!-- Destruição -->
+            <div class="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 shrink-0">
+                <i class="fa-solid fa-tornado text-rose-400 text-xs"></i>
+                <span class="text-xs font-bold text-slate-200">
+                    <i class="fa-solid fa-tree text-emerald-400 text-[10px]"></i> <span id="hud-trees-destroyed">0</span>
+                    <span class="text-slate-500 mx-0.5">/</span>
+                    <i class="fa-solid fa-house text-amber-400 text-[10px]"></i> <span id="hud-houses-destroyed">0</span>
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Banner Flutuante de Alertas Climáticos -->
+    <div id="alert-banner" class="fixed top-[calc(104px+var(--safe-top))] left-3 right-[104px] sm:right-3 max-w-md mx-auto z-20 glass-panel border-amber-400/40 rounded-2xl px-3.5 py-2 flex items-center justify-center gap-2 shadow-2xl transition-all duration-300 opacity-0 pointer-events-none">
+        <i id="alert-icon" class="fa-solid fa-triangle-exclamation text-amber-400 text-sm shrink-0"></i>
+        <span id="alert-text" class="text-xs font-bold text-white text-center leading-tight">Frente Fria Polar avançando!</span>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- BOTTOM SHEET DRAWER RETRÁTIL COM ABAS DE NAVEGAÇÃO                        -->
+    <!-- ========================================================================= -->
+    <section id="bottom-sheet" class="glass-panel snap-half">
+        <!-- Cabeçalho Arrastável + Botão Alternar Altura + Abas -->
+        <div id="sheet-drag-handle" class="px-3 pt-2 pb-1.5 shrink-0 border-b border-slate-700/70">
+            <!-- Pílula Indicadora de Arraste -->
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[10px] text-slate-400 font-medium pl-1">
+                    <i class="fa-solid fa-hand-pointer mr-1 text-sky-400"></i>1 dedo/mouse gira · 2/scroll zoom
+                </span>
+                <div class="w-10 h-1.5 rounded-full bg-slate-500/70"></div>
+                <button id="btn-cycle-snap" class="text-[11px] font-bold text-sky-300 px-2 py-0.5 rounded-lg bg-slate-800/80 border border-slate-700 active:scale-95 cursor-pointer">
+                    <i id="snap-icon" class="fa-solid fa-chevron-down mr-1"></i><span id="snap-label">Minimizar</span>
+                </button>
+            </div>
+
+            <!-- Barra de Abas Principais (Alvo >= 44px) -->
+            <div class="grid grid-cols-3 gap-1.5" role="tablist">
+                <button onclick="switchMobileTab('clima')" id="tab-btn-clima" class="min-h-[44px] rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-sky-500/25 border border-sky-400/50 text-white transition cursor-pointer">
+                    <i class="fa-solid fa-cloud-sun-rain text-sky-300"></i>
+                    <span>Tempo/Clima</span>
+                </button>
+                <button onclick="switchMobileTab('tornados')" id="tab-btn-tornados" class="min-h-[44px] rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-slate-800/75 border border-slate-700/80 text-slate-300 transition cursor-pointer">
+                    <i class="fa-solid fa-tornado text-purple-400"></i>
+                    <span>Tempo Severo</span>
+                    <span id="tab-tornado-dot" class="hidden w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                </button>
+                <button onclick="switchMobileTab('missoes')" id="tab-btn-missoes" class="min-h-[44px] rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-slate-800/75 border border-slate-700/80 text-slate-300 transition cursor-pointer">
+                    <i class="fa-solid fa-trophy text-amber-400"></i>
+                    <span>Missões</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Conteúdo Rolável das Abas -->
+        <div id="sheet-scroll-body" class="flex-1 overflow-y-auto px-3 py-3 space-y-3">
+
+            <!-- ================================================================= -->
+            <!-- ABA 1: TEMPO/CLIMA (CENÁRIOS RÁPIDOS + SLIDERS TOUCH COM +/-)     -->
+            <!-- ================================================================= -->
+            <div id="tab-content-clima" class="space-y-3">
+                <!-- Cenários Predefinidos -->
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Cenários Rápidos</div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="applyPreset('sunny')" class="min-h-[44px] glass-card hover:bg-slate-800 active:scale-95 transition rounded-xl px-3 py-2 flex items-center gap-2 text-xs font-semibold text-amber-200">
+                            <i class="fa-solid fa-sun text-amber-400 text-sm"></i> Dia Ensolarado
+                        </button>
+                        <button onclick="applyPreset('storm')" class="min-h-[44px] glass-card hover:bg-slate-800 active:scale-95 transition rounded-xl px-3 py-2 flex items-center gap-2 text-xs font-semibold text-sky-200">
+                            <i class="fa-solid fa-cloud-bolt text-sky-400 text-sm"></i> Tempestade
+                        </button>
+                        <button onclick="applyPreset('coldfront')" class="min-h-[44px] glass-card hover:bg-slate-800 active:scale-95 transition rounded-xl px-3 py-2 flex items-center gap-2 text-xs font-semibold text-indigo-200">
+                            <i class="fa-solid fa-snowflake text-cyan-300 text-sm"></i> Frente Fria
+                        </button>
+                        <button onclick="applyPreset('smog')" class="min-h-[44px] glass-card hover:bg-slate-800 active:scale-95 transition rounded-xl px-3 py-2 flex items-center gap-2 text-xs font-semibold text-yellow-200">
+                            <i class="fa-solid fa-smog text-yellow-400 text-sm"></i> Smog Urbano
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 1. Temperatura Base -->
+                <div class="glass-card rounded-2xl p-3">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="slider-temp" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                            <i class="fa-solid fa-fire-flame-curved text-orange-400"></i> Calor Solar / Temp.
+                        </label>
+                        <span id="val-temp" class="text-xs font-extrabold text-orange-300 bg-orange-500/20 px-2.5 py-0.5 rounded-lg">25°C</span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <button type="button" onclick="nudgeSlider('slider-temp', -2)" class="step-btn" aria-label="Diminuir temperatura">−</button>
+                        <input type="range" id="slider-temp" min="-10" max="45" value="25" step="1">
+                        <button type="button" onclick="nudgeSlider('slider-temp', 2)" class="step-btn" aria-label="Aumentar temperatura">+</button>
+                    </div>
+                </div>
+
+                <!-- 2. Pressão Atmosférica -->
+                <div class="glass-card rounded-2xl p-3">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="slider-press" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                            <i class="fa-solid fa-gauge-high text-sky-400"></i> Pressão Atmosférica
+                        </label>
+                        <span id="val-press" class="text-xs font-extrabold text-sky-300 bg-sky-500/20 px-2.5 py-0.5 rounded-lg">1015 hPa</span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <button type="button" onclick="nudgeSlider('slider-press', -5)" class="step-btn" aria-label="Diminuir pressão">−</button>
+                        <input type="range" id="slider-press" min="960" max="1040" value="1015" step="1">
+                        <button type="button" onclick="nudgeSlider('slider-press', 5)" class="step-btn" aria-label="Aumentar pressão">+</button>
+                    </div>
+                    <div class="flex justify-between text-[10px] text-slate-400 mt-1.5">
+                        <span>960 hPa (Ciclone/Chuva)</span>
+                        <span>1040 hPa (Anticiclone)</span>
+                    </div>
+                </div>
+
+                <!-- 3. Velocidade do Vento -->
+                <div class="glass-card rounded-2xl p-3">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="slider-wind" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                            <i class="fa-solid fa-wind text-emerald-400"></i> Velocidade do Vento
+                        </label>
+                        <span id="val-wind" class="text-xs font-extrabold text-emerald-300 bg-emerald-500/20 px-2.5 py-0.5 rounded-lg">18 km/h</span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <button type="button" onclick="nudgeSlider('slider-wind', -5)" class="step-btn" aria-label="Diminuir vento">−</button>
+                        <input type="range" id="slider-wind" min="0" max="120" value="18" step="1">
+                        <button type="button" onclick="nudgeSlider('slider-wind', 5)" class="step-btn" aria-label="Aumentar vento">+</button>
+                    </div>
+                </div>
+
+                <!-- 4. Direção do Vento -->
+                <div class="glass-card rounded-2xl p-3">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="slider-dir" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                            <i class="fa-solid fa-compass text-purple-400"></i> Direção de Origem
+                        </label>
+                        <span id="val-dir" class="text-xs font-extrabold text-purple-300 bg-purple-500/20 px-2.5 py-0.5 rounded-lg">Leste (90°)</span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <button type="button" onclick="nudgeSlider('slider-dir', -15)" class="step-btn" aria-label="Girar direção esquerda">−</button>
+                        <input type="range" id="slider-dir" min="0" max="360" value="90" step="5">
+                        <button type="button" onclick="nudgeSlider('slider-dir', 15)" class="step-btn" aria-label="Girar direção direita">+</button>
+                    </div>
+                </div>
+
+                <!-- 5. Poluição & Emissões -->
+                <div class="glass-card rounded-2xl p-3">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="slider-poll" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                            <i class="fa-solid fa-industry text-yellow-400"></i> Poluição & Emissões (GEE)
+                        </label>
+                        <span id="val-poll" class="text-xs font-extrabold text-yellow-300 bg-yellow-500/20 px-2.5 py-0.5 rounded-lg">10%</span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <button type="button" onclick="nudgeSlider('slider-poll', -5)" class="step-btn" aria-label="Diminuir poluição">−</button>
+                        <input type="range" id="slider-poll" min="0" max="100" value="10" step="1">
+                        <button type="button" onclick="nudgeSlider('slider-poll', 5)" class="step-btn" aria-label="Aumentar poluição">+</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================================================================= -->
+            <!-- ABA 2: TEMPO SEVERO (SUPERCÉLULAS, GRANIZO & TORNADOS)            -->
+            <!-- ================================================================= -->
+            <div id="tab-content-tornados" class="hidden space-y-3">
+                <!-- Status e Ações Principais -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-purple-300">Mesociclone & Vórtice</span>
+                    </div>
+                    <span id="supercell-status-badge" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+                        Inativa
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-spawn-supercell" onclick="spawnRandomSupercell()" class="col-span-2 min-h-[48px] bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 active:scale-95 border border-purple-400/50 transition rounded-2xl px-4 py-2.5 flex items-center justify-center gap-2 text-xs font-extrabold text-white shadow-lg">
+                        <i class="fa-solid fa-bolt-lightning text-amber-300 text-sm"></i>
+                        Gerar Supercélula Aleatória
+                    </button>
+
+                    <button id="btn-toggle-tornado" onclick="toggleManualTornado()" class="min-h-[44px] bg-rose-500/25 hover:bg-rose-500/35 active:scale-95 border border-rose-400/50 rounded-xl px-3 py-2 flex items-center justify-center gap-1.5 text-xs font-bold text-rose-200 transition">
+                        <i class="fa-solid fa-tornado"></i>
+                        <span id="btn-tornado-text">Gerar Tornado</span>
+                    </button>
+
+                    <button id="btn-dissipate-supercell" onclick="dissipateSupercell()" class="min-h-[44px] glass-card hover:bg-slate-800 active:scale-95 rounded-xl px-3 py-2 flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-200 transition">
+                        <i class="fa-solid fa-cloud-sun text-sky-400"></i>
+                        <span>Dissipar Célula</span>
+                    </button>
+                </div>
+
+                <!-- Escala Fujita (Botões Diretos F0 - F5 + Slider) -->
+                <div class="glass-card rounded-2xl p-3 border-rose-500/30">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="slider-fujita" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                            <i class="fa-solid fa-gauge-max text-rose-400"></i> Escala Fujita
+                        </label>
+                        <span id="val-fujita" class="text-xs font-extrabold text-rose-300 bg-rose-500/20 border border-rose-400/30 px-2 py-0.5 rounded-lg">F2 (181-253 km/h)</span>
+                    </div>
+
+                    <!-- Seletor rápido por toque F0 a F5 -->
+                    <div class="grid grid-cols-6 gap-1.5 mb-2.5">
+                        <button type="button" onclick="setFujita(0)" id="f-btn-0" class="fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-slate-800 border border-slate-700 text-slate-300">F0</button>
+                        <button type="button" onclick="setFujita(1)" id="f-btn-1" class="fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-slate-800 border border-slate-700 text-slate-300">F1</button>
+                        <button type="button" onclick="setFujita(2)" id="f-btn-2" class="fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-rose-500/35 border border-rose-400 text-white">F2</button>
+                        <button type="button" onclick="setFujita(3)" id="f-btn-3" class="fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-slate-800 border border-slate-700 text-slate-300">F3</button>
+                        <button type="button" onclick="setFujita(4)" id="f-btn-4" class="fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-slate-800 border border-slate-700 text-slate-300">F4</button>
+                        <button type="button" onclick="setFujita(5)" id="f-btn-5" class="fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-slate-800 border border-slate-700 text-slate-300">F5</button>
+                    </div>
+                    <input type="range" id="slider-fujita" min="0" max="5" value="2" step="1">
+
+                    <p id="fujita-damage-desc" class="text-[11px] text-rose-200/95 mt-2 leading-snug bg-rose-950/45 rounded-xl p-2 border border-rose-500/20">
+                        <strong>F2:</strong> Arranca árvores grandes pela raiz e destrói telhados/casas leves.
+                    </p>
+                </div>
+
+                <!-- Altura do Topo da Nuvem (Granizo) -->
+                <div class="glass-card rounded-2xl p-3">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="slider-cloud-height" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                            <i class="fa-solid fa-cloud-arrow-up text-blue-400"></i> Altura da Nuvem (Granizo)
+                        </label>
+                        <span id="val-cloud-height" class="text-xs font-extrabold text-blue-300 bg-blue-500/20 px-2 py-0.5 rounded-lg">10.0 km</span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <button type="button" onclick="nudgeSlider('slider-cloud-height', -0.5)" class="step-btn">−</button>
+                        <input type="range" id="slider-cloud-height" min="6" max="18" value="10" step="0.5">
+                        <button type="button" onclick="nudgeSlider('slider-cloud-height', 0.5)" class="step-btn">+</button>
+                    </div>
+                    <div class="flex justify-between items-center text-[10px] mt-1.5">
+                        <span class="text-slate-400">&gt; 11 km forma granizo</span>
+                        <span id="panel-hail-status" class="font-bold text-slate-400">Sem Granizo</span>
+                    </div>
+                </div>
+
+                <!-- Rotação da Tempestade -->
+                <div class="glass-card rounded-2xl p-3">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="slider-storm-rot" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                            <i class="fa-solid fa-hurricane text-purple-400"></i> Rotação do Mesociclone
+                        </label>
+                        <span id="val-storm-rot" class="text-xs font-extrabold text-purple-300 bg-purple-500/20 px-2 py-0.5 rounded-lg">20%</span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <button type="button" onclick="nudgeSlider('slider-storm-rot', -5)" class="step-btn">−</button>
+                        <input type="range" id="slider-storm-rot" min="0" max="100" value="20" step="1">
+                        <button type="button" onclick="nudgeSlider('slider-storm-rot', 5)" class="step-btn">+</button>
+                    </div>
+                    <div class="flex justify-between items-center text-[10px] mt-1.5">
+                        <span class="text-slate-400">Probabilidade de Tornado:</span>
+                        <strong id="val-tornado-prob" class="text-purple-300">0%</strong>
+                    </div>
+                </div>
+
+                <!-- Contadores de Destruição + Botão Reconstruir -->
+                <div class="glass-card rounded-2xl p-3 flex items-center justify-between gap-2">
+                    <div class="space-y-1">
+                        <div class="text-[11px] text-slate-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-tree text-emerald-400 w-4"></i>
+                            <span>Árvores: <strong id="panel-trees-destroyed" class="text-white">0 / 0</strong></span>
+                        </div>
+                        <div class="text-[11px] text-slate-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-house-damage text-amber-400 w-4"></i>
+                            <span>Casas: <strong id="panel-houses-destroyed" class="text-white">0 / 0</strong></span>
+                        </div>
+                    </div>
+                    <button onclick="rebuildWorld()" class="min-h-[44px] bg-emerald-500/25 hover:bg-emerald-500/35 active:scale-95 border border-emerald-400/50 rounded-xl px-3.5 py-2 text-xs font-bold text-emerald-200 flex items-center gap-1.5">
+                        <i class="fa-solid fa-hammer"></i> Reconstruir
+                    </button>
+                </div>
+            </div>
+
+            <!-- ================================================================= -->
+            <!-- ABA 3: MISSÕES E DESAFIOS CLIMÁTICOS                              -->
+            <!-- ================================================================= -->
+            <div id="tab-content-missoes" class="hidden space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Desafios Climáticos</span>
+                    <span id="mission-points" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">0 Pontos</span>
+                </div>
+
+                <!-- Seletor das 4 Missões -->
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="selectMission(0)" id="m-btn-0" class="min-h-[44px] rounded-xl text-xs font-bold px-2.5 py-2 bg-sky-500/30 border border-sky-400/60 text-white transition text-left flex items-center gap-2">
+                        <i class="fa-solid fa-fire text-rose-400"></i> 1. Incêndio
+                    </button>
+                    <button onclick="selectMission(1)" id="m-btn-1" class="min-h-[44px] rounded-xl text-xs font-bold px-2.5 py-2 bg-slate-800/80 border border-slate-700 text-slate-300 transition text-left flex items-center gap-2">
+                        <i class="fa-solid fa-smog text-yellow-400"></i> 2. Limpar Smog
+                    </button>
+                    <button onclick="selectMission(2)" id="m-btn-2" class="min-h-[44px] rounded-xl text-xs font-bold px-2.5 py-2 bg-slate-800/80 border border-slate-700 text-slate-300 transition text-left flex items-center gap-2">
+                        <i class="fa-solid fa-snowflake text-cyan-300"></i> 3. Nevasca
+                    </button>
+                    <button onclick="selectMission(3)" id="m-btn-3" class="min-h-[44px] rounded-xl text-xs font-bold px-2.5 py-2 bg-slate-800/80 border border-slate-700 text-slate-300 transition text-left flex items-center gap-2">
+                        <i class="fa-solid fa-icicles text-blue-300"></i> 4. Era do Gelo
+                    </button>
+                </div>
+
+                <!-- Cartão da Missão Ativa -->
+                <div class="glass-card rounded-2xl p-3.5">
+                    <div class="flex items-center justify-between mb-1">
+                        <span id="mission-tag" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-rose-500/20 text-rose-300">Emergência Ambiental</span>
+                        <span id="mission-reward" class="text-xs font-extrabold text-amber-400">+150 pts</span>
+                    </div>
+                    <h3 id="mission-title" class="text-sm font-bold text-white mt-1">Combate ao Incêndio Florestal</h3>
+                    <p id="mission-desc" class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                        O calor seco iniciou focos de incêndio na floresta! Reduza a pressão (&lt; 995 hPa) para gerar chuva e apagar o fogo sem inundar o vale.
+                    </p>
+
+                    <div class="mt-3.5">
+                        <div class="flex justify-between text-xs font-semibold mb-1">
+                            <span class="text-sky-300">Progresso</span>
+                            <span id="mission-percent" class="text-white font-extrabold">0%</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="mission-progress-bar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-200" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <script>
+        /**
+         * ============================================================================
+         * SIMULADOR DE CLIMA TOP - SIMULADOR METEOROLÓGICO E CLIMÁTICO 3D (MOBILE + PC)
+         * ============================================================================
+         */
+
+        const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth < 768;
+
+        // Níveis de velocidade do tempo e nomes dos meses em Português
+        const TIME_SPEED_STEPS = [0.5, 1, 2, 5, 10];
+        const MONTHS_PT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+        // Tabela Oficial da Escala Fujita (F0 a F5)
+        const FUJITA_SCALE = [
+            {
+                code: 'F0',
+                label: 'F0 (65–116 km/h)',
+                windKmh: 95,
+                radius: 4.5,
+                funnelTop: 2.2,
+                funnelBottom: 0.45,
+                power: 0.35,
+                desc: 'F0 (Leve): Quebra galhos, derruba árvores rasas e danifica antenas/placas.'
+            },
+            {
+                code: 'F1',
+                label: 'F1 (117–180 km/h)',
+                windKmh: 150,
+                radius: 6.5,
+                funnelTop: 3.2,
+                funnelBottom: 0.75,
+                power: 0.65,
+                desc: 'F1 (Moderado): Derruba várias árvores e arranca telhas e partes de telhados.'
+            },
+            {
+                code: 'F2',
+                label: 'F2 (181–253 km/h)',
+                windKmh: 215,
+                radius: 9.0,
+                funnelTop: 4.5,
+                funnelBottom: 1.15,
+                power: 1.1,
+                desc: 'F2 (Considerável): Arranca árvores grandes pela raiz e destrói telhados/casas leves.'
+            },
+            {
+                code: 'F3',
+                label: 'F3 (254–332 km/h)',
+                windKmh: 290,
+                radius: 12.0,
+                funnelTop: 6.2,
+                funnelBottom: 1.75,
+                power: 1.75,
+                desc: 'F3 (Severo): Arranca quase todas as árvores e derruba paredes e casas inteiras.'
+            },
+            {
+                code: 'F4',
+                label: 'F4 (333–418 km/h)',
+                windKmh: 375,
+                radius: 15.5,
+                funnelTop: 8.2,
+                funnelBottom: 2.5,
+                power: 2.6,
+                desc: 'F4 (Devastador): Arremessa árvores como projéteis e reduz casas bem construídas a escombros.'
+            },
+            {
+                code: 'F5',
+                label: 'F5 (419–512 km/h)',
+                windKmh: 465,
+                radius: 20.0,
+                funnelTop: 11.0,
+                funnelBottom: 3.6,
+                power: 4.0,
+                desc: 'F5 (Incrível): Devastação total! Varre florestas e arranca casas de suas fundações.'
+            }
+        ];
+
+        // --- ESTADO GLOBAL DA SIMULAÇÃO ---
+        const simState = {
+            // Controle de Tempo & Calendário (Início: 1 de Janeiro de 2026 às 08:00)
+            isPaused: false,
+            timeSpeedIndex: 1, // Índice em TIME_SPEED_STEPS -> 1x
+            timeSpeed: 1,
+            simDateMs: new Date(2026, 0, 1, 8, 0, 0).getTime(),
+            simElapsedTime: 0,
+
+            baseTemp: 25,
+            pressure: 1015,
+            windSpeed: 18,
+            windDir: 90,
+            pollution: 10,
+
+            actualTemp: 25,
+            humidity: 45,
+            cloudDensity: 0.2,
+            rainIntensity: 0,
+            snowIntensity: 0,
+            coldFrontProgress: 0,
+            isColdFrontActive: false,
+            stormIntensity: 0,
+            waterLevel: 0,
+            freezeLevel: 0,
+            forestFireLevel: 0,
+            airQuality: 92,
+
+            // Supercélula, Granizo & Tornado
+            supercellActive: false,
+            supercellPos: { x: 0, y: 0, set(nx, ny) { this.x = nx; this.y = ny; } },
+            supercellVel: { x: 0, y: 0, set(nx, ny) { this.x = nx; this.y = ny; } },
+            cloudTopHeight: 10.0,
+            stormRotation: 20,
+            hailIntensity: 0,
+            tornadoActive: false,
+            tornadoFormation: 0,
+            tornadoCooldown: 0,
+            fujitaLevel: 2,
+            treesDestroyed: 0,
+            housesDestroyed: 0,
+
+            // Gamificação
+            score: 0,
+            currentMission: 0,
+            missionProgress: 0,
+            completedMissions: [false, false, false, false],
+
+            // UI e Áudio
+            audioEnabled: false,
+            activeTab: 'clima',
+            sheetSnap: 'half' // 'collapsed' | 'half' | 'expanded'
+        };
+
+        // --- SISTEMA DE ÁUDIO PROCEDURAL (WEB AUDIO API) ---
+        class WeatherAudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.windGain = null;
+                this.windFilter = null;
+                this.rainGain = null;
+                this.tornadoGain = null;
+                this.tornadoFilter = null;
+                this.initialized = false;
+                this.lastHailTick = 0;
+            }
+
+            init() {
+                if (this.initialized) return;
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+
+                const bufferSize = 2 * this.ctx.sampleRate;
+                const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const output = noiseBuffer.getChannelData(0);
+                let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+                for (let i = 0; i < bufferSize; i++) {
+                    const white = Math.random() * 2 - 1;
+                    b0 = 0.99886 * b0 + white * 0.0555179;
+                    b1 = 0.99332 * b1 + white * 0.0750759;
+                    b2 = 0.96900 * b2 + white * 0.1538520;
+                    b3 = 0.86650 * b3 + white * 0.3104856;
+                    b4 = 0.55000 * b4 + white * 0.5329522;
+                    b5 = -0.7616 * b5 - white * 0.0168980;
+                    output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.05;
+                    b6 = white * 0.115926;
+                }
+
+                // Canal do Vento
+                const windSource = this.ctx.createBufferSource();
+                windSource.buffer = noiseBuffer;
+                windSource.loop = true;
+                this.windFilter = this.ctx.createBiquadFilter();
+                this.windFilter.type = 'bandpass';
+                this.windFilter.frequency.value = 300;
+                this.windFilter.Q.value = 2.5;
+                this.windGain = this.ctx.createGain();
+                this.windGain.gain.value = 0;
+
+                windSource.connect(this.windFilter);
+                this.windFilter.connect(this.windGain);
+                this.windGain.connect(this.ctx.destination);
+                windSource.start();
+
+                // Canal da Chuva
+                const rainSource = this.ctx.createBufferSource();
+                rainSource.buffer = noiseBuffer;
+                rainSource.loop = true;
+                const rainFilter = this.ctx.createBiquadFilter();
+                rainFilter.type = 'highpass';
+                rainFilter.frequency.value = 1200;
+                this.rainGain = this.ctx.createGain();
+                this.rainGain.gain.value = 0;
+
+                rainSource.connect(rainFilter);
+                rainFilter.connect(this.rainGain);
+                this.rainGain.connect(this.ctx.destination);
+                rainSource.start();
+
+                // Canal Grave do Tornado
+                const tornadoSource = this.ctx.createBufferSource();
+                tornadoSource.buffer = noiseBuffer;
+                tornadoSource.loop = true;
+                this.tornadoFilter = this.ctx.createBiquadFilter();
+                this.tornadoFilter.type = 'lowpass';
+                this.tornadoFilter.frequency.value = 140;
+                this.tornadoGain = this.ctx.createGain();
+                this.tornadoGain.gain.value = 0;
+
+                tornadoSource.connect(this.tornadoFilter);
+                this.tornadoFilter.connect(this.tornadoGain);
+                this.tornadoGain.connect(this.ctx.destination);
+                tornadoSource.start();
+
+                this.initialized = true;
+            }
+
+            update(windSpeed, rainIntensity, tornadoPower, hailIntensity, enabled, isPaused = false) {
+                if (!this.initialized || !this.ctx) return;
+                if (this.ctx.state === 'suspended' && enabled && !isPaused) {
+                    this.ctx.resume();
+                }
+
+                const now = this.ctx.currentTime;
+                if (!enabled || isPaused) {
+                    this.windGain.gain.setTargetAtTime(0, now, 0.12);
+                    this.rainGain.gain.setTargetAtTime(0, now, 0.12);
+                    this.tornadoGain.gain.setTargetAtTime(0, now, 0.12);
+                    return;
+                }
+
+                const normWind = Math.min(windSpeed / 120, 1);
+                this.windGain.gain.setTargetAtTime(normWind * 0.42, now, 0.3);
+                this.windFilter.frequency.setTargetAtTime(200 + normWind * 650, now, 0.3);
+
+                this.rainGain.gain.setTargetAtTime(rainIntensity * 0.48, now, 0.3);
+
+                this.tornadoGain.gain.setTargetAtTime(tornadoPower * 0.75, now, 0.25);
+                this.tornadoFilter.frequency.setTargetAtTime(90 + tornadoPower * 120, now, 0.25);
+
+                if (hailIntensity > 0.08 && now - this.lastHailTick > (0.14 - hailIntensity * 0.09)) {
+                    this.lastHailTick = now;
+                    const osc = this.ctx.createOscillator();
+                    const g = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(900 + Math.random() * 1400, now);
+                    g.gain.setValueAtTime(0.03 * hailIntensity, now);
+                    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+                    osc.connect(g);
+                    g.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.045);
+                }
+            }
+
+            playThunder() {
+                if (!this.initialized || !simState.audioEnabled || simState.isPaused || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                const filter = this.ctx.createBiquadFilter();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(95, now);
+                osc.frequency.exponentialRampToValueAtTime(28, now + 1.4);
+
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(220, now);
+
+                gain.gain.setValueAtTime(0.01, now);
+                gain.gain.linearRampToValueAtTime(0.45, now + 0.08);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 1.85);
+            }
+
+            playSuccess() {
+                if (!this.initialized || !simState.audioEnabled || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                [523.25, 659.25, 783.99].forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.1);
+                    gain.gain.setValueAtTime(0.15, now + idx * 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.4);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.1);
+                    osc.stop(now + idx * 0.1 + 0.45);
+                });
+            }
+        }
+
+        const audioEngine = new WeatherAudioEngine();
+
+        // --- CONFIGURAÇÃO DA CENA 3D (THREE.JS OTIMIZADO PARA MOBILE E PC) ---
+        let container, scene, camera, renderer, controls;
+        let ambientLight, hemiLight, sunLight, sunMesh, moonLight, moonMesh, starField, starMat, lightningLight;
+        let worldGroup, terrainGeo, terrainMesh, waterGeo, waterBasePos, waterMat, waterMesh;
+        let trees, houses, cityGroup, towerGroup, radarDome, towerBeaconMat, windowLitMat;
+        let clouds, cloudGroup, supercellGroup, wallCloudMesh, scRings, anvilGroup;
+        let tornadoGroup, funnelSegments, debrisCount, debrisGeo, debrisMat;
+        let hailCount, hailGeo, hailVelocities, hailMat, hailSystem;
+        let coldFrontMat, coldFrontMesh, precipCount, precipGeo, precipVelocities, precipMat;
+        let windStreakCount, windStreakGeo, windStreakLines, windStreakSpeeds, windSockGroup, anemometerCups;
+        let fireCount, fireGeo, fireMat, boltGeo, boltLine;
+        let sceneInitialized = false;
+
+        const segmentCount = 10;
+        const CAMERA_MAX_RADIUS = 168;
+        const TARGET_MAX_RADIUS = 95;
+        const CAMERA_MIN_CLEARANCE = 4.2;
+
+        function getResponsiveFov() {
+            return window.innerWidth < window.innerHeight ? 58 : 48;
+        }
+
+        function resetCameraView() {
+            if (!camera || !controls) return;
+            camera.position.set(66, 48, 78);
+            controls.target.set(0, 2, 4);
+            controls.update();
+            showBanner("Câmera centralizada no vale", "fa-crosshairs text-sky-400");
+        }
+
+        function getTerrainHeight(x, z) {
+            const distCenter = Math.sqrt(x * x + z * z);
+            const riverCurve = Math.sin(x * 0.065) * 12;
+            const distRiver = Math.abs(z - riverCurve);
+
+            let height = Math.sin(x * 0.035) * Math.cos(z * 0.035) * 1.4;
+
+            if (distCenter > 28 && distCenter <= 120) {
+                height += Math.pow((distCenter - 28) * 0.12, 1.45);
+            } else if (distCenter > 120 && distCenter <= 260) {
+                height += 24 + Math.sin(x * 0.02) * Math.cos(z * 0.02) * 8;
+            } else if (distCenter > 260) {
+                const rimFactor = Math.min(1.5, (distCenter - 260) / 160);
+                const ridgeNoise = Math.abs(Math.sin(x * 0.015 + z * 0.01)) * 28 + Math.cos(x * 0.025 - z * 0.02) * 14;
+                height += 24 + rimFactor * 55 + ridgeNoise * rimFactor;
+            }
+
+            height += Math.max(0, Math.sin(x * 0.085) * Math.cos(z * 0.085) * 7.5);
+            if (z < -20 && distCenter < 110) {
+                height += Math.abs(z + 20) * 0.36;
+            }
+
+            if (distRiver < 9.5 && distCenter < 240) {
+                const riverFactor = Math.cos((distRiver / 9.5) * (Math.PI / 2));
+                height -= riverFactor * 4.6;
+            }
+
+            return height;
+        }
+
+        function enforceCameraCollision() {
+            if (!camera || !controls || !waterMesh) return;
+            const targetDist = Math.hypot(controls.target.x, controls.target.z);
+            if (targetDist > TARGET_MAX_RADIUS) {
+                const scale = TARGET_MAX_RADIUS / targetDist;
+                controls.target.x *= scale;
+                controls.target.z *= scale;
+            }
+            const targetGround = Math.max(getTerrainHeight(controls.target.x, controls.target.z), waterMesh.position.y);
+            if (controls.target.y < targetGround + 1.0) controls.target.y = targetGround + 1.0;
+            if (controls.target.y > 55) controls.target.y = 55;
+
+            const camDist = Math.hypot(camera.position.x, camera.position.z);
+            if (camDist > CAMERA_MAX_RADIUS) {
+                const scale = CAMERA_MAX_RADIUS / camDist;
+                camera.position.x *= scale;
+                camera.position.z *= scale;
+            }
+
+            const groundY = getTerrainHeight(camera.position.x, camera.position.z);
+            const surfaceY = Math.max(groundY, waterMesh.position.y);
+            const minAllowedY = surfaceY + CAMERA_MIN_CLEARANCE;
+
+            if (camera.position.y < minAllowedY) camera.position.y = minAllowedY;
+            if (camera.position.y > 135) camera.position.y = 135;
+        }
+
+        function init3DScene() {
+            if (sceneInitialized) return;
+            container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x38bdf8);
+            scene.fog = new THREE.FogExp2(0x38bdf8, 0.0022);
+
+            camera = new THREE.PerspectiveCamera(getResponsiveFov(), window.innerWidth / window.innerHeight, 0.5, 1200);
+            camera.position.set(66, 48, 78);
+
+            renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.5 : 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.innerHTML = '';
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.07;
+            controls.maxPolarAngle = Math.PI * 0.48;
+            controls.minDistance = 12;
+            controls.maxDistance = 175;
+            controls.target.set(0, 2, 4);
+
+            // Iluminação Atmosférica e Ciclo Dia/Noite
+            ambientLight = new THREE.AmbientLight(0xdbeafe, 0.55);
+            scene.add(ambientLight);
+
+            hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 0.45);
+            scene.add(hemiLight);
+
+            sunLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+            sunLight.position.set(70, 95, 50);
+            sunLight.castShadow = true;
+            const shadowMapRes = isMobileDevice ? 1024 : 2048;
+            sunLight.shadow.mapSize.width = shadowMapRes;
+            sunLight.shadow.mapSize.height = shadowMapRes;
+            sunLight.shadow.camera.near = 10;
+            sunLight.shadow.camera.far = 280;
+            const shadowRange = 85;
+            sunLight.shadow.camera.left = -shadowRange;
+            sunLight.shadow.camera.right = shadowRange;
+            sunLight.shadow.camera.top = shadowRange;
+            sunLight.shadow.camera.bottom = -shadowRange;
+            scene.add(sunLight);
+
+            sunMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(9, 24, 24),
+                new THREE.MeshBasicMaterial({ color: 0xfef08a, fog: false })
+            );
+            sunMesh.position.copy(sunLight.position).multiplyScalar(3.5);
+            scene.add(sunMesh);
+
+            // Lua e Luz Lunar Noturna
+            moonLight = new THREE.DirectionalLight(0x93c5fd, 0.0);
+            moonLight.position.set(-70, 60, -50);
+            scene.add(moonLight);
+
+            moonMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(6.5, 20, 20),
+                new THREE.MeshBasicMaterial({ color: 0xe2e8f0, fog: false })
+            );
+            moonMesh.position.set(-240, 120, -140);
+            scene.add(moonMesh);
+
+            // Campo de Estrelas Noturno
+            const starCount = isMobileDevice ? 450 : 800;
+            const starGeo = new THREE.BufferGeometry();
+            const starPos = new Float32Array(starCount * 3);
+            for (let i = 0; i < starCount; i++) {
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(Math.random() * 0.92); // Hemisfério superior
+                const r = 460 + Math.random() * 60;
+                starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                starPos[i * 3 + 1] = Math.max(25, r * Math.cos(phi));
+                starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+            }
+            starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+            starMat = new THREE.PointsMaterial({
+                color: 0xf8fafc,
+                size: 1.7,
+                transparent: true,
+                opacity: 0,
+                fog: false
+            });
+            starField = new THREE.Points(starGeo, starMat);
+            scene.add(starField);
+
+            lightningLight = new THREE.PointLight(0xe0f2fe, 0, 220);
+            scene.add(lightningLight);
+
+            // --- CONSTRUÇÃO DO TERRENO, RIO, CIDADE E FLORESTA ---
+            worldGroup = new THREE.Group();
+            scene.add(worldGroup);
+
+            const terrainSegs = isMobileDevice ? 130 : 180;
+            terrainGeo = new THREE.PlaneGeometry(1100, 1100, terrainSegs, terrainSegs);
+            terrainGeo.rotateX(-Math.PI / 2);
+
+            const posAttr = terrainGeo.attributes.position;
+            const colors = new Float32Array(posAttr.count * 3);
+            window._baseHeights = new Float32Array(posAttr.count);
+
+            for (let i = 0; i < posAttr.count; i++) {
+                const x = posAttr.getX(i);
+                const z = posAttr.getZ(i);
+                const y = getTerrainHeight(x, z);
+                posAttr.setY(i, y);
+                window._baseHeights[i] = y;
+            }
+            terrainGeo.computeVertexNormals();
+            terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            const terrainMat = new THREE.MeshStandardMaterial({
+                vertexColors: true,
+                roughness: 0.86,
+                metalness: 0.05,
+                flatShading: true
+            });
+            terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+            terrainMesh.receiveShadow = true;
+            worldGroup.add(terrainMesh);
+
+            // Água / Gelo
+            const waterSegs = isMobileDevice ? 64 : 96;
+            waterGeo = new THREE.PlaneGeometry(1100, 1100, waterSegs, waterSegs);
+            waterGeo.rotateX(-Math.PI / 2);
+            waterBasePos = new Float32Array(waterGeo.attributes.position.array);
+            waterMat = new THREE.MeshStandardMaterial({
+                color: 0x0284c7,
+                roughness: 0.14,
+                metalness: 0.55,
+                transparent: true,
+                opacity: 0.88
+            });
+            waterMesh = new THREE.Mesh(waterGeo, waterMat);
+            waterMesh.position.y = -1.2;
+            waterMesh.receiveShadow = true;
+            worldGroup.add(waterMesh);
+
+            // --- ÁRVORES INTERATIVAS E DESTRUTÍVEIS ---
+            trees = [];
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
+            const leavesMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8, flatShading: true });
+            const pineMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.8, flatShading: true });
+
+            function createTree(x, y, z, scale = 1) {
+                const group = new THREE.Group();
+                group.position.set(x, y, z);
+
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * scale, 0.35 * scale, 2.2 * scale, 6), trunkMat);
+                trunk.position.y = 1.1 * scale;
+                trunk.castShadow = true;
+                group.add(trunk);
+
+                const foliage = new THREE.Mesh(new THREE.ConeGeometry(1.5 * scale, 3.6 * scale, 7), Math.random() > 0.4 ? pineMat : leavesMat);
+                foliage.position.y = 3.2 * scale;
+                foliage.castShadow = true;
+                group.add(foliage);
+
+                worldGroup.add(group);
+                trees.push({
+                    group,
+                    trunk,
+                    foliage,
+                    origPos: new THREE.Vector3(x, y, z),
+                    phase: Math.random() * Math.PI * 2,
+                    scale,
+                    health: 100 * scale,
+                    maxHealth: 100 * scale,
+                    destroyed: false,
+                    fallAngle: Math.random() * Math.PI * 2,
+                    flyingTime: 0,
+                    flyVel: new THREE.Vector3()
+                });
+            }
+
+            const treeSpawnCount = isMobileDevice ? 105 : 125;
+            for (let i = 0; i < treeSpawnCount; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 8 + Math.random() * 44;
+                const x = Math.cos(angle) * radius;
+                const z = Math.sin(angle) * radius;
+                const y = getTerrainHeight(x, z);
+
+                const inCity = (x > -16 && x < 16 && z > 6 && z < 26);
+                if (y > 0.3 && y < 14 && !inCity) {
+                    createTree(x, y, z, 0.8 + Math.random() * 0.65);
+                }
+            }
+
+            // --- CIDADE / CASAS DESTRUTÍVEIS ---
+            houses = [];
+            cityGroup = new THREE.Group();
+            worldGroup.add(cityGroup);
+
+            const houseWallMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 });
+            const rubbleMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.95, flatShading: true });
+            const roofColors = [0xdc2626, 0xea580c, 0x2563eb, 0x475569];
+            windowLitMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+            const housePositions = [
+                [-7, 11], [-2, 12], [3, 11], [8, 13],
+                [-9, 17], [-3, 18], [2, 16], [7, 19],
+                [-5, 22], [1, 21], [6, 23], [-10, 22]
+            ];
+
+            housePositions.forEach(([hx, hz], idx) => {
+                const hy = getTerrainHeight(hx, hz);
+                if (hy < -0.2) return;
+
+                const hGroup = new THREE.Group();
+                hGroup.position.set(hx, hy, hz);
+
+                const w = 2.2 + (idx % 2) * 0.6;
+                const h = 1.8 + (idx % 3) * 0.5;
+                const d = 2.2;
+
+                const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), houseWallMat);
+                body.position.y = h / 2;
+                body.castShadow = true;
+                body.receiveShadow = true;
+                hGroup.add(body);
+
+                const roof = new THREE.Mesh(
+                    new THREE.ConeGeometry(w * 0.82, 1.3, 4),
+                    new THREE.MeshStandardMaterial({ color: roofColors[idx % roofColors.length], roughness: 0.6 })
+                );
+                roof.position.y = h + 0.65;
+                roof.rotation.y = Math.PI / 4;
+                roof.castShadow = true;
+                hGroup.add(roof);
+
+                const win = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), windowLitMat);
+                win.position.set(0, h * 0.55, d / 2 + 0.02);
+                hGroup.add(win);
+
+                const rubbleGroup = new THREE.Group();
+                rubbleGroup.visible = false;
+                for (let r = 0; r < 6; r++) {
+                    const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45 + Math.random() * 0.35, 0), rubbleMat);
+                    chunk.position.set((Math.random() - 0.5) * w, 0.25, (Math.random() - 0.5) * d);
+                    chunk.scale.set(1.2, 0.5, 1.1);
+                    rubbleGroup.add(chunk);
+                }
+                hGroup.add(rubbleGroup);
+
+                cityGroup.add(hGroup);
+                houses.push({
+                    group: hGroup,
+                    body,
+                    roof,
+                    win,
+                    rubbleGroup,
+                    origPos: new THREE.Vector3(hx, hy, hz),
+                    w, h, d,
+                    health: 100,
+                    roofLost: false,
+                    destroyed: false
+                });
+            });
+
+            // Torre Meteorológica
+            const towerX = -13, towerZ = 14;
+            const towerY = getTerrainHeight(towerX, towerZ);
+            towerGroup = new THREE.Group();
+            towerGroup.position.set(towerX, towerY, towerZ);
+            const towerBase = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.4, 0.7, 5.5, 8),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.4, roughness: 0.4 })
+            );
+            towerBase.position.y = 2.75;
+            towerBase.castShadow = true;
+            towerGroup.add(towerBase);
+
+            radarDome = new THREE.Mesh(
+                new THREE.SphereGeometry(1.1, 14, 14),
+                new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2 })
+            );
+            radarDome.position.y = 6.0;
+            towerGroup.add(radarDome);
+
+            // Farol de sinalização noturna no topo da torre
+            towerBeaconMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+            const towerBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), towerBeaconMat);
+            towerBeacon.position.y = 7.35;
+            towerGroup.add(towerBeacon);
+
+            // Mastro do anemômetro
+            const mast = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.04, 0.06, 2.4, 6),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.5 })
+            );
+            mast.position.set(0.6, 6.8, 0);
+            towerGroup.add(mast);
+
+            anemometerCups = new THREE.Group();
+            anemometerCups.position.set(0.6, 8.0, 0);
+            const cupMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.4, roughness: 0.3 });
+            for (let c = 0; c < 3; c++) {
+                const armAngle = (c / 3) * Math.PI * 2;
+                const arm = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.04, 0.04), cupMat);
+                arm.position.set(Math.cos(armAngle) * 0.32, 0, Math.sin(armAngle) * 0.32);
+                arm.rotation.y = -armAngle;
+                const cup = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8, 0, Math.PI), cupMat);
+                cup.position.set(Math.cos(armAngle) * 0.65, 0, Math.sin(armAngle) * 0.65);
+                cup.rotation.y = -armAngle + Math.PI / 2;
+                anemometerCups.add(arm);
+                anemometerCups.add(cup);
+            }
+            towerGroup.add(anemometerCups);
+
+            windSockGroup = new THREE.Group();
+            windSockGroup.position.set(-0.6, 7.3, 0);
+            const sockPole = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.05, 0.07, 2.0, 6),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.5 })
+            );
+            sockPole.position.y = -0.8;
+            windSockGroup.add(sockPole);
+
+            const sockMatOrange = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6, side: THREE.DoubleSide });
+            const sockCone = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.24, 1.5, 10, 1, true), sockMatOrange);
+            sockCone.rotation.x = Math.PI / 2;
+            sockCone.position.set(0, 0.15, 0.85);
+            windSockGroup.add(sockCone);
+            towerGroup.add(windSockGroup);
+
+            worldGroup.add(towerGroup);
+
+            // --- LINHAS DE CORRENTE DO VENTO 3D (VISUALIZAÇÃO DA DIREÇÃO E RAJADAS) ---
+            windStreakCount = isMobileDevice ? 85 : 130;
+            windStreakGeo = new THREE.BufferGeometry();
+            const streakPositions = new Float32Array(windStreakCount * 6);
+            windStreakSpeeds = new Float32Array(windStreakCount);
+            window._windStreakCenters = new Float32Array(windStreakCount * 3);
+
+            for (let i = 0; i < windStreakCount; i++) {
+                const cx = (Math.random() - 0.5) * 120;
+                const cy = 1.5 + Math.random() * 22;
+                const cz = (Math.random() - 0.5) * 120;
+                window._windStreakCenters[i * 3] = cx;
+                window._windStreakCenters[i * 3 + 1] = cy;
+                window._windStreakCenters[i * 3 + 2] = cz;
+                windStreakSpeeds[i] = 0.75 + Math.random() * 0.55;
+
+                streakPositions[i * 6] = cx;
+                streakPositions[i * 6 + 1] = cy;
+                streakPositions[i * 6 + 2] = cz;
+                streakPositions[i * 6 + 3] = cx;
+                streakPositions[i * 6 + 4] = cy;
+                streakPositions[i * 6 + 5] = cz;
+            }
+            windStreakGeo.setAttribute('position', new THREE.BufferAttribute(streakPositions, 3));
+            const windStreakMat = new THREE.LineBasicMaterial({
+                color: 0xe0f2fe,
+                transparent: true,
+                opacity: 0.28
+            });
+            windStreakLines = new THREE.LineSegments(windStreakGeo, windStreakMat);
+            scene.add(windStreakLines);
+
+            // --- NUVENS VOLUMÉTRICAS ---
+            clouds = [];
+            cloudGroup = new THREE.Group();
+            scene.add(cloudGroup);
+
+            const cloudGeo = new THREE.DodecahedronGeometry(3.2, 1);
+            const cloudClusterCount = isMobileDevice ? 18 : 24;
+            for (let i = 0; i < cloudClusterCount; i++) {
+                const cMat = new THREE.MeshStandardMaterial({
+                    color: 0xffffff,
+                    roughness: 0.95,
+                    transparent: true,
+                    opacity: 0.88,
+                    flatShading: true
+                });
+                const cluster = new THREE.Group();
+                const puffs = 3 + Math.floor(Math.random() * 3);
+                for (let p = 0; p < puffs; p++) {
+                    const puff = new THREE.Mesh(cloudGeo, cMat);
+                    puff.position.set((p - 1.5) * 2.4, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 2.2);
+                    const s = 0.7 + Math.random() * 0.7;
+                    puff.scale.set(s, s * 0.75, s);
+                    cluster.add(puff);
+                }
+                cluster.position.set(
+                    (Math.random() - 0.5) * 110,
+                    24 + Math.random() * 9,
+                    (Math.random() - 0.5) * 110
+                );
+                cloudGroup.add(cluster);
+                clouds.push({
+                    group: cluster,
+                    mat: cMat,
+                    speedFactor: 0.7 + Math.random() * 0.6,
+                    baseScale: 0.8 + Math.random() * 0.5
+                });
+            }
+
+            // =========================================================================
+            // OBJETO 3D DA SUPERCÉLULA CONVECTIVA
+            // =========================================================================
+            supercellGroup = new THREE.Group();
+            supercellGroup.visible = false;
+            scene.add(supercellGroup);
+
+            const scBaseMat = new THREE.MeshStandardMaterial({
+                color: 0x1e293b,
+                roughness: 0.95,
+                transparent: true,
+                opacity: 0.94,
+                flatShading: true
+            });
+            const scMidMat = new THREE.MeshStandardMaterial({
+                color: 0x334155,
+                roughness: 0.9,
+                transparent: true,
+                opacity: 0.92,
+                flatShading: true
+            });
+            const scAnvilMat = new THREE.MeshStandardMaterial({
+                color: 0xcbd5e1,
+                roughness: 0.85,
+                transparent: true,
+                opacity: 0.88,
+                flatShading: true
+            });
+
+            wallCloudMesh = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 6.2, 3.5, 16), scBaseMat);
+            wallCloudMesh.position.y = 17.5;
+            supercellGroup.add(wallCloudMesh);
+
+            scRings = [];
+            const ringConfigs = [
+                { y: 20.5, rTop: 14, rBot: 10, h: 4.5, mat: scBaseMat, speedMult: 1.4 },
+                { y: 25.0, rTop: 18, rBot: 14, h: 5.5, mat: scMidMat, speedMult: 1.1 },
+                { y: 30.5, rTop: 22, rBot: 17, h: 6.0, mat: scMidMat, speedMult: 0.85 }
+            ];
+
+            ringConfigs.forEach(cfg => {
+                const ringGroup = new THREE.Group();
+                ringGroup.position.y = cfg.y;
+                const core = new THREE.Mesh(new THREE.CylinderGeometry(cfg.rTop, cfg.rBot, cfg.h, 16), cfg.mat);
+                ringGroup.add(core);
+
+                for (let k = 0; k < 7; k++) {
+                    const ang = (k / 7) * Math.PI * 2;
+                    const lobe = new THREE.Mesh(new THREE.DodecahedronGeometry(cfg.rTop * 0.36, 1), cfg.mat);
+                    lobe.position.set(Math.cos(ang) * (cfg.rTop * 0.85), (Math.random() - 0.5) * 1.5, Math.sin(ang) * (cfg.rTop * 0.85));
+                    lobe.scale.set(1.2, 0.7, 1.2);
+                    ringGroup.add(lobe);
+                }
+
+                supercellGroup.add(ringGroup);
+                scRings.push({ group: ringGroup, speedMult: cfg.speedMult });
+            });
+
+            anvilGroup = new THREE.Group();
+            anvilGroup.position.y = 36;
+            const anvilMain = new THREE.Mesh(new THREE.CylinderGeometry(32, 16, 4.5, 18), scAnvilMat);
+            anvilGroup.add(anvilMain);
+            for (let a = 0; a < 8; a++) {
+                const ang = (a / 8) * Math.PI * 2;
+                const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(7.5, 1), scAnvilMat);
+                puff.position.set(Math.cos(ang) * 24, 0.5, Math.sin(ang) * 24);
+                puff.scale.set(1.4, 0.45, 1.4);
+                anvilGroup.add(puff);
+            }
+            supercellGroup.add(anvilGroup);
+
+            // =========================================================================
+            // OBJETO 3D DO TORNADO
+            // =========================================================================
+            tornadoGroup = new THREE.Group();
+            tornadoGroup.visible = false;
+            scene.add(tornadoGroup);
+
+            funnelSegments = [];
+            const funnelMat = new THREE.MeshStandardMaterial({
+                color: 0x475569,
+                roughness: 0.85,
+                transparent: true,
+                opacity: 0.84,
+                flatShading: true
+            });
+            const outerSheathMat = new THREE.MeshStandardMaterial({
+                color: 0x94a3b8,
+                roughness: 0.9,
+                transparent: true,
+                opacity: 0.35,
+                flatShading: true
+            });
+
+            for (let s = 0; s < segmentCount; s++) {
+                const segGroup = new THREE.Group();
+                const coreMesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.85, 2.2, 14, 1, true), funnelMat);
+                const sheathMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.15, 2.2, 14, 1, true), outerSheathMat);
+                segGroup.add(coreMesh);
+                segGroup.add(sheathMesh);
+                tornadoGroup.add(segGroup);
+                funnelSegments.push(segGroup);
+            }
+
+            debrisCount = isMobileDevice ? 220 : 320;
+            debrisGeo = new THREE.BufferGeometry();
+            const debrisPositions = new Float32Array(debrisCount * 3);
+            window._debrisAngles = new Float32Array(debrisCount);
+            window._debrisHeights = new Float32Array(debrisCount);
+            window._debrisRadii = new Float32Array(debrisCount);
+
+            for (let i = 0; i < debrisCount; i++) {
+                window._debrisAngles[i] = Math.random() * Math.PI * 2;
+                window._debrisHeights[i] = Math.random();
+                window._debrisRadii[i] = 0.5 + Math.random() * 1.2;
+            }
+            debrisGeo.setAttribute('position', new THREE.BufferAttribute(debrisPositions, 3));
+            debrisMat = new THREE.PointsMaterial({
+                color: 0x78350f,
+                size: 0.75,
+                transparent: true,
+                opacity: 0.9
+            });
+            const debrisSystem = new THREE.Points(debrisGeo, debrisMat);
+            tornadoGroup.add(debrisSystem);
+
+            // =========================================================================
+            // PARTÍCULAS DE GRANIZO
+            // =========================================================================
+            hailCount = isMobileDevice ? 650 : 950;
+            hailGeo = new THREE.BufferGeometry();
+            const hailPositions = new Float32Array(hailCount * 3);
+            hailVelocities = new Float32Array(hailCount);
+
+            for (let i = 0; i < hailCount; i++) {
+                hailPositions[i * 3] = (Math.random() - 0.5) * 90;
+                hailPositions[i * 3 + 1] = Math.random() * 35;
+                hailPositions[i * 3 + 2] = (Math.random() - 0.5) * 90;
+                hailVelocities[i] = 0.85 + Math.random() * 0.45;
+            }
+            hailGeo.setAttribute('position', new THREE.BufferAttribute(hailPositions, 3));
+            hailMat = new THREE.PointsMaterial({
+                color: 0xffffff,
+                size: 0.65,
+                transparent: true,
+                opacity: 0
+            });
+            hailSystem = new THREE.Points(hailGeo, hailMat);
+            scene.add(hailSystem);
+
+            // --- MASSA DE AR FRIO ---
+            const coldFrontGeo = new THREE.PlaneGeometry(130, 26, 24, 6);
+            coldFrontMat = new THREE.MeshBasicMaterial({
+                color: 0x38bdf8,
+                transparent: true,
+                opacity: 0.0,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            coldFrontMesh = new THREE.Mesh(coldFrontGeo, coldFrontMat);
+            coldFrontMesh.position.set(0, 12, 65);
+            scene.add(coldFrontMesh);
+
+            // --- PRECIPITAÇÃO (CHUVA / NEVE) E FOGO ---
+            precipCount = isMobileDevice ? 1700 : 2600;
+            precipGeo = new THREE.BufferGeometry();
+            const precipPositions = new Float32Array(precipCount * 3);
+            precipVelocities = new Float32Array(precipCount);
+
+            for (let i = 0; i < precipCount; i++) {
+                precipPositions[i * 3] = (Math.random() - 0.5) * 115;
+                precipPositions[i * 3 + 1] = Math.random() * 38;
+                precipPositions[i * 3 + 2] = (Math.random() - 0.5) * 115;
+                precipVelocities[i] = 0.7 + Math.random() * 0.6;
+            }
+            precipGeo.setAttribute('position', new THREE.BufferAttribute(precipPositions, 3));
+
+            precipMat = new THREE.PointsMaterial({
+                color: 0xbae6fd,
+                size: 0.38,
+                transparent: true,
+                opacity: 0
+            });
+            const precipSystem = new THREE.Points(precipGeo, precipMat);
+            scene.add(precipSystem);
+
+            fireCount = 150;
+            fireGeo = new THREE.BufferGeometry();
+            const firePositions = new Float32Array(fireCount * 3);
+            for (let i = 0; i < fireCount; i++) {
+                firePositions[i * 3] = 18 + (Math.random() - 0.5) * 18;
+                firePositions[i * 3 + 1] = 2 + Math.random() * 6;
+                firePositions[i * 3 + 2] = -14 + (Math.random() - 0.5) * 18;
+            }
+            fireGeo.setAttribute('position', new THREE.BufferAttribute(firePositions, 3));
+            fireMat = new THREE.PointsMaterial({
+                color: 0xf97316,
+                size: 1.5,
+                transparent: true,
+                opacity: 0
+            });
+            const fireSystem = new THREE.Points(fireGeo, fireMat);
+            scene.add(fireSystem);
+
+            // Raio 3D
+            const boltMat = new THREE.LineBasicMaterial({ color: 0xfef08a, linewidth: 2 });
+            boltGeo = new THREE.BufferGeometry();
+            boltLine = new THREE.Line(boltGeo, boltMat);
+            boltLine.visible = false;
+            scene.add(boltLine);
+
+            sceneInitialized = true;
+        }
+
+        function triggerLightning() {
+            if (simState.isPaused) return;
+            const centerX = simState.supercellActive ? simState.supercellPos.x : 0;
+            const centerZ = simState.supercellActive ? simState.supercellPos.y : 0;
+            const bx = centerX + (Math.random() - 0.5) * 45;
+            const bz = centerZ + (Math.random() - 0.5) * 45;
+            const groundY = Math.max(0, getTerrainHeight(bx, bz));
+
+            const points = [];
+            const segments = 8;
+            for (let i = 0; i <= segments; i++) {
+                const t = i / segments;
+                const y = 24 * (1 - t) + groundY * t;
+                const jitter = (i === 0 || i === segments) ? 0 : (Math.random() - 0.5) * 4.5;
+                points.push(new THREE.Vector3(bx + jitter, y, bz + jitter));
+            }
+            boltGeo.setFromPoints(points);
+            boltLine.visible = true;
+
+            lightningLight.position.set(bx, 22, bz);
+            lightningLight.intensity = 6.5;
+
+            const overlay = document.getElementById('lightning-overlay');
+            overlay.style.opacity = '0.35';
+
+            audioEngine.playThunder();
+
+            setTimeout(() => {
+                boltLine.visible = false;
+                lightningLight.intensity = 0;
+                overlay.style.opacity = '0';
+            }, 130);
+        }
+
+        // =========================================================================
+        // CONTROLE DE TEMPO, DATA (1 DE JANEIRO DE 2026) E ATALHOS DE TECLADO (PC)
+        // =========================================================================
+        function updateTimeSidebarUI() {
+            const d = new Date(simState.simDateMs);
+            const day = String(d.getDate()).padStart(2, '0');
+            const monthNum = String(d.getMonth() + 1).padStart(2, '0');
+            const year = d.getFullYear();
+            const hours = String(d.getHours()).padStart(2, '0');
+            const mins = String(d.getMinutes()).padStart(2, '0');
+
+            document.getElementById('sim-date-text').textContent = `${day}/${monthNum}/${year}`;
+            document.getElementById('sim-date-long').textContent = `${d.getDate()} ${MONTHS_PT[d.getMonth()]} ${year}`;
+            document.getElementById('sim-clock-text').textContent = `${hours}:${mins}`;
+
+            const hourDec = d.getHours() + d.getMinutes() / 60;
+            const phaseEl = document.getElementById('day-phase-label');
+            if (phaseEl) {
+                if (hourDec >= 5 && hourDec < 7.5) {
+                    phaseEl.textContent = 'Amanhecer';
+                    phaseEl.className = 'text-[9px] font-bold text-amber-300 text-center mb-1 truncate';
+                } else if (hourDec >= 7.5 && hourDec < 17) {
+                    phaseEl.textContent = 'Dia';
+                    phaseEl.className = 'text-[9px] font-bold text-sky-300 text-center mb-1 truncate';
+                } else if (hourDec >= 17 && hourDec < 19.5) {
+                    phaseEl.textContent = 'Entardecer';
+                    phaseEl.className = 'text-[9px] font-bold text-orange-400 text-center mb-1 truncate';
+                } else {
+                    phaseEl.textContent = 'Noite';
+                    phaseEl.className = 'text-[9px] font-bold text-indigo-300 text-center mb-1 truncate';
+                }
+            }
+
+            const badge = document.getElementById('time-speed-badge');
+            const pauseBtn = document.getElementById('btn-time-pause');
+            const pauseIcon = document.getElementById('time-pause-icon');
+
+            if (simState.isPaused) {
+                badge.textContent = 'PAUSADO';
+                badge.className = 'inline-block w-full py-0.5 px-1 rounded-lg text-[10px] sm:text-[11px] font-extrabold bg-amber-500/25 text-amber-300 border border-amber-400/50 animate-pulse';
+                pauseIcon.className = 'fa-solid fa-play text-lg sm:text-xl pl-0.5';
+                pauseBtn.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 active:scale-95 border border-amber-300/50 flex items-center justify-center text-white shadow-lg transition cursor-pointer';
+            } else {
+                badge.textContent = `${simState.timeSpeed}x`;
+                badge.className = 'inline-block w-full py-0.5 px-1 rounded-lg text-[10px] sm:text-[11px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-400/40 tracking-tight';
+                pauseIcon.className = 'fa-solid fa-pause text-lg sm:text-xl';
+                pauseBtn.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 active:scale-95 border border-sky-300/40 flex items-center justify-center text-white shadow-lg transition cursor-pointer';
+            }
+        }
+
+        function toggleTimePause() {
+            simState.isPaused = !simState.isPaused;
+            updateTimeSidebarUI();
+            if (simState.isPaused) {
+                audioEngine.update(0, 0, 0, 0, simState.audioEnabled, true);
+                showBanner('Simulação Pausada — Câmera livre para inspeção', 'fa-pause text-amber-400');
+            } else {
+                showBanner(`Tempo retomado (${simState.timeSpeed}x)`, 'fa-play text-sky-400');
+            }
+        }
+
+        function changeTimeSpeed(deltaStep) {
+            if (simState.isPaused) {
+                simState.isPaused = false;
+            }
+            const nextIdx = Math.max(0, Math.min(TIME_SPEED_STEPS.length - 1, simState.timeSpeedIndex + deltaStep));
+            simState.timeSpeedIndex = nextIdx;
+            simState.timeSpeed = TIME_SPEED_STEPS[nextIdx];
+            updateTimeSidebarUI();
+            showBanner(`Velocidade do tempo: ${simState.timeSpeed}x`, 'fa-gauge-high text-sky-300');
+        }
+
+        function setTimeOfDay(targetHour) {
+            const d = new Date(simState.simDateMs);
+            d.setHours(targetHour, 0, 0, 0);
+            simState.simDateMs = d.getTime();
+            updateTimeSidebarUI();
+            if (sceneInitialized) {
+                updateAtmosphere(0.016, simState.simElapsedTime);
+            }
+            const labels = { 6: 'Amanhecer (06:00)', 12: 'Meio-dia (12:00)', 18: 'Entardecer (18:00)', 22: 'Noite (22:00)' };
+            showBanner(`Horário ajustado: ${labels[targetHour] || targetHour + ':00'}`, 'fa-clock text-sky-300');
+        }
+
+        // Suporte a teclado no PC (Espaço = Pausar, +/- = Velocidade, WASD/Setas = Câmera)
+        const pressedKeys = {};
+        window.addEventListener('keydown', (e) => {
+            if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+
+            if (e.code === 'Space') {
+                e.preventDefault();
+                toggleTimePause();
+            } else if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') {
+                e.preventDefault();
+                changeTimeSpeed(1);
+            } else if (e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract') {
+                e.preventDefault();
+                changeTimeSpeed(-1);
+            } else {
+                pressedKeys[e.code] = true;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            pressedKeys[e.code] = false;
+        });
+
+        function updateKeyboardCamera(realDt) {
+            const moveSpeed = 42 * realDt;
+            const forward = new THREE.Vector3();
+            camera.getWorldDirection(forward);
+            forward.y = 0;
+            if (forward.lengthSq() > 0.0001) forward.normalize();
+
+            const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+            const deltaMove = new THREE.Vector3();
+
+            if (pressedKeys['KeyW'] || pressedKeys['ArrowUp']) deltaMove.add(forward);
+            if (pressedKeys['KeyS'] || pressedKeys['ArrowDown']) deltaMove.sub(forward);
+            if (pressedKeys['KeyD'] || pressedKeys['ArrowRight']) deltaMove.add(right);
+            if (pressedKeys['KeyA'] || pressedKeys['ArrowLeft']) deltaMove.sub(right);
+
+            if (deltaMove.lengthSq() > 0) {
+                deltaMove.normalize().multiplyScalar(moveSpeed);
+                camera.position.add(deltaMove);
+                controls.target.add(deltaMove);
+            }
+        }
+
+        // =========================================================================
+        // CONTROLES DA INTERFACE (BOTTOM SHEET, ABAS, AJUSTE FINO +/-)
+        // =========================================================================
+        function switchMobileTab(tabName) {
+            simState.activeTab = tabName;
+            ['clima', 'tornados', 'missoes'].forEach(t => {
+                const btn = document.getElementById(`tab-btn-${t}`);
+                const content = document.getElementById(`tab-content-${t}`);
+                if (t === tabName) {
+                    btn.className = "min-h-[44px] rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-sky-500/25 border border-sky-400/50 text-white transition cursor-pointer";
+                    content.classList.remove('hidden');
+                } else {
+                    btn.className = "min-h-[44px] rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-slate-800/75 border border-slate-700/80 text-slate-300 transition cursor-pointer";
+                    content.classList.add('hidden');
+                }
+            });
+
+            if (simState.sheetSnap === 'collapsed') {
+                setSheetSnap('half');
+            }
+        }
+
+        function setSheetSnap(snap) {
+            const sheet = document.getElementById('bottom-sheet');
+            const snapIcon = document.getElementById('snap-icon');
+            const snapLabel = document.getElementById('snap-label');
+
+            simState.sheetSnap = snap;
+            sheet.classList.remove('snap-collapsed', 'snap-half', 'snap-expanded');
+            sheet.classList.add(`snap-${snap}`);
+
+            if (snap === 'collapsed') {
+                snapIcon.className = "fa-solid fa-chevron-up mr-1";
+                snapLabel.textContent = "Abrir";
+            } else if (snap === 'half') {
+                snapIcon.className = "fa-solid fa-chevron-down mr-1";
+                snapLabel.textContent = "Minimizar";
+            } else {
+                snapIcon.className = "fa-solid fa-compress-alt mr-1";
+                snapLabel.textContent = "Reduzir";
+            }
+        }
+
+        document.getElementById('btn-cycle-snap').addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (simState.sheetSnap === 'collapsed') setSheetSnap('half');
+            else if (simState.sheetSnap === 'half') setSheetSnap('collapsed');
+            else setSheetSnap('half');
+        });
+
+        // Gestos de arrastar na alça do Bottom Sheet (Touch + Mouse no PC)
+        (function setupSheetDrag() {
+            const handle = document.getElementById('sheet-drag-handle');
+            const sheet = document.getElementById('bottom-sheet');
+            let startY = 0;
+            let startHeight = 0;
+            let isDragging = false;
+
+            const onStart = (clientY, target) => {
+                if (target.closest('button')) return;
+                isDragging = true;
+                startY = clientY;
+                startHeight = sheet.getBoundingClientRect().height;
+                sheet.classList.add('dragging');
+            };
+
+            const onMove = (clientY) => {
+                if (!isDragging) return;
+                const dy = startY - clientY;
+                const vh = window.innerHeight;
+                const minH = 74;
+                const maxH = vh * 0.80;
+                const nextH = Math.max(minH, Math.min(maxH, startHeight + dy));
+                sheet.style.height = `${nextH}px`;
+            };
+
+            const onEnd = () => {
+                if (!isDragging) return;
+                isDragging = false;
+                sheet.classList.remove('dragging');
+                const currentH = sheet.getBoundingClientRect().height;
+                const vh = window.innerHeight;
+                sheet.style.height = '';
+
+                if (currentH < vh * 0.24) {
+                    setSheetSnap('collapsed');
+                } else if (currentH > vh * 0.60) {
+                    setSheetSnap('expanded');
+                } else {
+                    setSheetSnap('half');
+                }
+            };
+
+            handle.addEventListener('touchstart', (e) => onStart(e.touches[0].clientY, e.target), { passive: true });
+            handle.addEventListener('touchmove', (e) => onMove(e.touches[0].clientY), { passive: true });
+            handle.addEventListener('touchend', onEnd);
+
+            handle.addEventListener('mousedown', (e) => onStart(e.clientY, e.target));
+            window.addEventListener('mousemove', (e) => onMove(e.clientY));
+            window.addEventListener('mouseup', onEnd);
+        })();
+
+        function nudgeSlider(sliderId, delta) {
+            const el = document.getElementById(sliderId);
+            if (!el) return;
+            const min = parseFloat(el.min);
+            const max = parseFloat(el.max);
+            const val = parseFloat(el.value);
+            const next = Math.max(min, Math.min(max, val + delta));
+            el.value = next;
+            syncControlsToState();
+        }
+
+        function setFujita(level) {
+            document.getElementById('slider-fujita').value = level;
+            syncControlsToState();
+        }
+
+        // =========================================================================
+        // FUNÇÕES DE SUPERCÉLULA, GRANIZO, TORNADO E RECONSTRUÇÃO
+        // =========================================================================
+        function spawnRandomSupercell() {
+            simState.supercellActive = true;
+
+            const rx = (Math.random() - 0.5) * 48;
+            const rz = (Math.random() - 0.5) * 48;
+            simState.supercellPos.set(rx, rz);
+
+            const angle = Math.random() * Math.PI * 2;
+            simState.supercellVel.set(Math.cos(angle) * 1.4, Math.sin(angle) * 1.4);
+
+            const randHeight = (9.5 + Math.random() * 8.5).toFixed(1);
+            const randRot = Math.floor(35 + Math.random() * 65);
+            const randFujita = Math.floor(Math.random() * 6);
+
+            document.getElementById('slider-cloud-height').value = randHeight;
+            document.getElementById('slider-storm-rot').value = randRot;
+            document.getElementById('slider-fujita').value = randFujita;
+
+            if (simState.pressure > 992) {
+                document.getElementById('slider-press').value = 982;
+            }
+
+            syncControlsToState();
+
+            if (randRot >= 72) {
+                simState.tornadoActive = true;
+                simState.tornadoFormation = 0.25;
+                showBanner(`Supercélula (${randHeight} km) gerou Tornado ${FUJITA_SCALE[randFujita].code}!`, "fa-tornado text-rose-400");
+            } else if (parseFloat(randHeight) > 11.5) {
+                showBanner(`Supercélula (${randHeight} km) com Queda de Granizo!`, "fa-cloud-meatball text-cyan-300");
+            } else {
+                showBanner(`Supercélula formada (${randHeight} km | Rotação ${randRot}%)!`, "fa-bolt-lightning text-purple-300");
+            }
+        }
+
+        function dissipateSupercell() {
+            simState.supercellActive = false;
+            simState.tornadoActive = false;
+            simState.tornadoFormation = 0;
+            simState.hailIntensity = 0;
+            supercellGroup.visible = false;
+            tornadoGroup.visible = false;
+            hailMat.opacity = 0;
+            updateSupercellUI();
+            showBanner("Supercélula e tornado dissipados.", "fa-cloud-sun text-sky-300");
+        }
+
+        function toggleManualTornado() {
+            if (!simState.supercellActive) {
+                simState.supercellActive = true;
+                simState.supercellPos.set((Math.random() - 0.5) * 32, (Math.random() - 0.5) * 32);
+                const angle = Math.random() * Math.PI * 2;
+                simState.supercellVel.set(Math.cos(angle) * 1.4, Math.sin(angle) * 1.4);
+                if (simState.stormRotation < 65) {
+                    document.getElementById('slider-storm-rot').value = 78;
+                    syncControlsToState();
+                }
+            }
+
+            simState.tornadoActive = !simState.tornadoActive;
+            if (simState.tornadoActive) {
+                simState.tornadoFormation = 0.2;
+                const fSpec = FUJITA_SCALE[simState.fujitaLevel];
+                showBanner(`ALERTA: Tornado ${fSpec.code} (${fSpec.windKmh} km/h)!`, "fa-tornado text-rose-400");
+            } else {
+                simState.tornadoCooldown = 8.0;
+                showBanner("Funil recolhido para o mesociclone.", "fa-wind text-slate-300");
+            }
+            updateSupercellUI();
+        }
+
+        function rebuildWorld() {
+            trees.forEach(t => {
+                t.destroyed = false;
+                t.health = t.maxHealth;
+                t.flyingTime = 0;
+                t.group.visible = true;
+                t.group.position.copy(t.origPos);
+                t.group.rotation.set(0, 0, 0);
+                t.foliage.visible = true;
+            });
+
+            houses.forEach(h => {
+                h.destroyed = false;
+                h.roofLost = false;
+                h.health = 100;
+                h.group.position.copy(h.origPos);
+                h.group.rotation.set(0, 0, 0);
+                h.body.visible = true;
+                h.roof.visible = true;
+                h.win.visible = true;
+                h.rubbleGroup.visible = false;
+            });
+
+            simState.treesDestroyed = 0;
+            simState.housesDestroyed = 0;
+            updateDestructionCounters();
+            showBanner("Vale reconstruído! Floresta e casas restauradas.", "fa-hammer text-emerald-400");
+        }
+
+        function updateDestructionCounters() {
+            document.getElementById('hud-trees-destroyed').textContent = simState.treesDestroyed;
+            document.getElementById('hud-houses-destroyed').textContent = simState.housesDestroyed;
+            document.getElementById('panel-trees-destroyed').textContent = `${simState.treesDestroyed} / ${trees.length}`;
+            document.getElementById('panel-houses-destroyed').textContent = `${simState.housesDestroyed} / ${houses.length}`;
+        }
+
+        function updateSupercellUI() {
+            const badge = document.getElementById('supercell-status-badge');
+            const btnTornadoText = document.getElementById('btn-tornado-text');
+            const tabDot = document.getElementById('tab-tornado-dot');
+
+            if (simState.tornadoActive) {
+                const fCode = FUJITA_SCALE[simState.fujitaLevel].code;
+                badge.textContent = `TORNADO ${fCode}`;
+                badge.className = "text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-rose-500/30 text-rose-200 border border-rose-400/50 animate-pulse";
+                btnTornadoText.textContent = "Dissipar Tornado";
+                tabDot.classList.remove('hidden');
+            } else if (simState.supercellActive) {
+                badge.textContent = "Supercélula Ativa";
+                badge.className = "text-[10px] font-bold px-2.5 py-1 rounded-full bg-purple-500/30 text-purple-200 border border-purple-400/40";
+                btnTornadoText.textContent = "Gerar Tornado";
+                tabDot.classList.add('hidden');
+            } else {
+                badge.textContent = "Inativa";
+                badge.className = "text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700";
+                btnTornadoText.textContent = "Gerar Tornado";
+                tabDot.classList.add('hidden');
+            }
+
+            const prob = simState.supercellActive
+                ? Math.round(Math.max(0, (simState.stormRotation - 40) / 60) * (simState.cloudTopHeight >= 11 ? 100 : 65))
+                : Math.round(Math.max(0, (simState.stormRotation - 55) / 45) * 40);
+            document.getElementById('val-tornado-prob').textContent = `${prob}%`;
+
+            const hailPanelEl = document.getElementById('panel-hail-status');
+            if (simState.cloudTopHeight <= 11.0) {
+                hailPanelEl.textContent = "Sem Granizo";
+                hailPanelEl.className = "font-bold text-slate-400";
+            } else if (simState.cloudTopHeight < 13.5) {
+                hailPanelEl.textContent = "Granizo Leve (1–2 cm)";
+                hailPanelEl.className = "font-bold text-sky-300";
+            } else if (simState.cloudTopHeight < 16.0) {
+                hailPanelEl.textContent = "Granizo Severo (3–5 cm)";
+                hailPanelEl.className = "font-bold text-cyan-300";
+            } else {
+                hailPanelEl.textContent = "Granizo Gigante (> 6 cm!)";
+                hailPanelEl.className = "font-bold text-amber-300";
+            }
+        }
+
+        // --- SISTEMA DE MISSÕES ---
+        const missions = [
+            {
+                id: 0,
+                tag: "Emergência Ambiental",
+                tagClass: "bg-rose-500/20 text-rose-300",
+                title: "Combate ao Incêndio Florestal",
+                desc: "O calor seco iniciou fogo na floresta! Reduza a pressão (< 995 hPa) para gerar chuva e apagar o incêndio sem inundar a cidade.",
+                reward: 150,
+                setup: () => {
+                    simState.forestFireLevel = 1.0;
+                    applyPreset('sunny', true);
+                    document.getElementById('slider-temp').value = 38;
+                    simState.baseTemp = 38;
+                    updateSliderLabels();
+                }
+            },
+            {
+                id: 1,
+                tag: "Saúde Pública",
+                tagClass: "bg-yellow-500/20 text-yellow-300",
+                title: "Dissipar Smog Urbano Extremo",
+                desc: "Uma inversão térmica prendeu poluição tóxica na cidade! Use ventos fortes (> 55 km/h) e reduza as emissões para limpar o ar.",
+                reward: 200,
+                setup: () => {
+                    simState.forestFireLevel = 0;
+                    applyPreset('smog', true);
+                }
+            },
+            {
+                id: 2,
+                tag: "Evento Extremo",
+                tagClass: "bg-cyan-500/20 text-cyan-300",
+                title: "Nevasca Controlada no Vale",
+                desc: "Traga uma frente fria polar (vento Sul ~180°, baixa pressão < 995 hPa e temperatura real abaixo de 1°C) para cobrir o vale de neve!",
+                reward: 250,
+                setup: () => {
+                    simState.forestFireLevel = 0;
+                    applyPreset('sunny', true);
+                }
+            },
+            {
+                id: 3,
+                tag: "Criogenia Climática",
+                tagClass: "bg-blue-500/20 text-blue-300",
+                title: "Era do Gelo nos Rios",
+                desc: "Reduza a temperatura real abaixo de -4°C (use Frente Fria Polar + baixa temperatura solar) até congelar 100% da água dos rios e lagos!",
+                reward: 300,
+                setup: () => {
+                    simState.forestFireLevel = 0;
+                    applyPreset('sunny', true);
+                }
+            }
+        ];
+
+        function selectMission(index) {
+            simState.currentMission = index;
+            simState.missionProgress = 0;
+            const m = missions[index];
+
+            document.getElementById('mission-tag').textContent = m.tag;
+            document.getElementById('mission-tag').className = `text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${m.tagClass}`;
+            document.getElementById('mission-title').textContent = m.title;
+            document.getElementById('mission-desc').textContent = m.desc;
+            document.getElementById('mission-reward').textContent = `+${m.reward} pts`;
+
+            [0, 1, 2, 3].forEach(i => {
+                const btn = document.getElementById(`m-btn-${i}`);
+                if (!btn) return;
+                if (i === index) {
+                    btn.className = "min-h-[44px] rounded-xl text-xs font-bold px-2.5 py-2 bg-sky-500/30 border border-sky-400/60 text-white transition text-left flex items-center gap-2";
+                } else {
+                    btn.className = "min-h-[44px] rounded-xl text-xs font-bold px-2.5 py-2 bg-slate-800/80 border border-slate-700 text-slate-300 transition text-left flex items-center gap-2";
+                }
+            });
+
+            m.setup();
+            showBanner(`Missão: ${m.title}`, "fa-satellite-dish text-sky-400");
+        }
+
+        function showBanner(text, iconClass = "fa-triangle-exclamation text-amber-400") {
+            const banner = document.getElementById('alert-banner');
+            document.getElementById('alert-text').textContent = text;
+            document.getElementById('alert-icon').className = `fa-solid ${iconClass} text-sm shrink-0`;
+            banner.style.opacity = '1';
+            clearTimeout(banner._timer);
+            banner._timer = setTimeout(() => {
+                banner.style.opacity = '0';
+            }, 3400);
+        }
+
+        // --- PREDEFINIÇÕES RÁPIDAS ---
+        function applyPreset(type, silent = false) {
+            const sTemp = document.getElementById('slider-temp');
+            const sPress = document.getElementById('slider-press');
+            const sWind = document.getElementById('slider-wind');
+            const sDir = document.getElementById('slider-dir');
+            const sPoll = document.getElementById('slider-poll');
+
+            if (type === 'sunny') {
+                sTemp.value = 26; sPress.value = 1024; sWind.value = 14; sDir.value = 90; sPoll.value = 8;
+                if (!silent) showBanner("Dia Ensolarado e Alta Pressão", "fa-sun text-amber-400");
+            } else if (type === 'storm') {
+                sTemp.value = 29; sPress.value = 972; sWind.value = 78; sDir.value = 45; sPoll.value = 15;
+                if (!silent) showBanner("Alerta: Tempestade Tropical Severa!", "fa-cloud-bolt text-sky-400");
+            } else if (type === 'coldfront') {
+                sTemp.value = 4; sPress.value = 992; sWind.value = 68; sDir.value = 180; sPoll.value = 5;
+                if (!silent) showBanner("Frente Fria Polar avançando do Sul!", "fa-snowflake text-cyan-300");
+            } else if (type === 'smog') {
+                sTemp.value = 31; sPress.value = 1032; sWind.value = 4; sDir.value = 120; sPoll.value = 92;
+                if (!silent) showBanner("Alerta: Smog Urbano e Inversão Térmica!", "fa-smog text-yellow-400");
+            }
+
+            syncControlsToState();
+        }
+
+        // --- SINCRONIZAÇÃO DE CONTROLES ---
+        function getCardinalDirection(deg) {
+            const dirs = ['Norte', 'Nordeste', 'Leste', 'Sudeste', 'Sul (Polar)', 'Sudoeste', 'Oeste', 'Noroeste'];
+            const idx = Math.round(((deg % 360) / 45)) % 8;
+            return `${dirs[idx]} (${deg}°)`;
+        }
+
+        function updateSliderLabels() {
+            document.getElementById('val-temp').textContent = `${simState.baseTemp}°C`;
+            document.getElementById('val-press').textContent = `${simState.pressure} hPa`;
+            document.getElementById('val-wind').textContent = `${simState.windSpeed} km/h`;
+            document.getElementById('val-dir').textContent = getCardinalDirection(simState.windDir);
+            document.getElementById('val-poll').textContent = `${simState.pollution}%`;
+
+            document.getElementById('val-cloud-height').textContent = `${simState.cloudTopHeight.toFixed(1)} km`;
+            document.getElementById('val-storm-rot').textContent = `${simState.stormRotation}%`;
+
+            const fSpec = FUJITA_SCALE[simState.fujitaLevel];
+            document.getElementById('val-fujita').textContent = fSpec.label;
+            document.getElementById('fujita-damage-desc').innerHTML = `<strong>${fSpec.code}:</strong> ${fSpec.desc.split(': ')[1]}`;
+
+            for (let i = 0; i <= 5; i++) {
+                const pill = document.getElementById(`f-btn-${i}`);
+                if (!pill) continue;
+                if (i === simState.fujitaLevel) {
+                    pill.className = "fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-rose-500/35 border border-rose-400 text-white";
+                } else {
+                    pill.className = "fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-slate-800 border border-slate-700 text-slate-300";
+                }
+            }
+
+            updateSupercellUI();
+        }
+
+        function syncControlsToState() {
+            simState.baseTemp = parseFloat(document.getElementById('slider-temp').value);
+            simState.pressure = parseFloat(document.getElementById('slider-press').value);
+            simState.windSpeed = parseFloat(document.getElementById('slider-wind').value);
+            simState.windDir = parseFloat(document.getElementById('slider-dir').value);
+            simState.pollution = parseFloat(document.getElementById('slider-poll').value);
+
+            const prevHeight = simState.cloudTopHeight;
+            simState.cloudTopHeight = parseFloat(document.getElementById('slider-cloud-height').value);
+            simState.stormRotation = parseFloat(document.getElementById('slider-storm-rot').value);
+            simState.fujitaLevel = parseInt(document.getElementById('slider-fujita').value, 10);
+
+            if (!simState.supercellActive && (simState.cloudTopHeight > 11.5 || simState.stormRotation > 55)) {
+                simState.supercellActive = true;
+                simState.supercellPos.set((Math.random() - 0.5) * 35, (Math.random() - 0.5) * 35);
+                const angle = Math.random() * Math.PI * 2;
+                simState.supercellVel.set(Math.cos(angle) * 1.4, Math.sin(angle) * 1.4);
+            }
+
+            if (prevHeight <= 11.0 && simState.cloudTopHeight > 11.0 && simState.supercellActive) {
+                showBanner("Topo acima de 11 km: Queda de Granizo!", "fa-cloud-meatball text-cyan-300");
+            }
+
+            updateSliderLabels();
+        }
+
+        [
+            'slider-temp', 'slider-press', 'slider-wind', 'slider-dir', 'slider-poll',
+            'slider-cloud-height', 'slider-storm-rot', 'slider-fujita'
+        ].forEach(id => {
+            document.getElementById(id).addEventListener('input', syncControlsToState);
+        });
+
+        // Botões do HUD Superior
+        document.getElementById('btn-audio').addEventListener('click', () => {
+            audioEngine.init();
+            simState.audioEnabled = !simState.audioEnabled;
+            const icon = document.getElementById('audio-icon');
+            if (simState.audioEnabled) {
+                icon.className = "fa-solid fa-volume-high text-emerald-400 text-base";
+                showBanner("Áudio ambiental ativado", "fa-volume-high text-emerald-400");
+            } else {
+                icon.className = "fa-solid fa-volume-xmark text-rose-400 text-base";
+                showBanner("Áudio silenciado", "fa-volume-xmark text-slate-400");
+            }
+        });
+
+        document.getElementById('btn-reset-cam').addEventListener('click', resetCameraView);
+        document.getElementById('btn-rebuild-top').addEventListener('click', rebuildWorld);
+
+        // =========================================================================
+        // MOTOR DE FÍSICA DA SUPERCÉLULA, GRANIZO, TORNADO E DESTRUIÇÃO
+        // =========================================================================
+        function updateSupercellAndTornado(dt, elapsedTime, windVx, windVz) {
+            if (simState.tornadoCooldown > 0) {
+                simState.tornadoCooldown = Math.max(0, simState.tornadoCooldown - dt);
+            }
+
+            if (!simState.supercellActive) {
+                supercellGroup.visible = false;
+                tornadoGroup.visible = false;
+                simState.hailIntensity = 0;
+                hailMat.opacity = 0;
+                return;
+            }
+
+            supercellGroup.visible = true;
+
+            const moveX = (simState.supercellVel.x + windVx * 0.18) * dt;
+            const moveZ = (simState.supercellVel.y + windVz * 0.18) * dt;
+            simState.supercellPos.x += moveX;
+            simState.supercellPos.y += moveZ;
+
+            if (simState.supercellPos.x > 46) { simState.supercellPos.x = 46; simState.supercellVel.x *= -1; }
+            if (simState.supercellPos.x < -46) { simState.supercellPos.x = -46; simState.supercellVel.x *= -1; }
+            if (simState.supercellPos.y > 46) { simState.supercellPos.y = 46; simState.supercellVel.y *= -1; }
+            if (simState.supercellPos.y < -46) { simState.supercellPos.y = -46; simState.supercellVel.y *= -1; }
+
+            supercellGroup.position.set(simState.supercellPos.x, 0, simState.supercellPos.y);
+
+            const heightFactor = (simState.cloudTopHeight - 6) / 12;
+            const verticalScale = 0.75 + heightFactor * 0.85;
+            supercellGroup.scale.set(0.9 + heightFactor * 0.35, verticalScale, 0.9 + heightFactor * 0.35);
+            anvilGroup.position.y = 31 + heightFactor * 10;
+
+            const rotSpeed = (simState.stormRotation / 100) * 3.8;
+            scRings.forEach((ring, idx) => {
+                ring.group.rotation.y += dt * rotSpeed * ring.speedMult * (idx % 2 === 0 ? 1 : -0.85);
+            });
+            wallCloudMesh.rotation.y += dt * rotSpeed * 1.8;
+            anvilGroup.rotation.y += dt * rotSpeed * 0.35;
+
+            if (simState.cloudTopHeight > 11.0) {
+                simState.hailIntensity = Math.min(1, (simState.cloudTopHeight - 11.0) / 7.0);
+            } else {
+                simState.hailIntensity = 0;
+            }
+            updateHailParticles(dt);
+
+            if (!simState.tornadoActive && simState.tornadoCooldown <= 0 && simState.stormRotation >= 58) {
+                const chancePerSec = ((simState.stormRotation - 55) / 45) * (simState.cloudTopHeight >= 11 ? 0.22 : 0.10);
+                if (Math.random() < chancePerSec * dt) {
+                    simState.tornadoActive = true;
+                    simState.tornadoFormation = 0.1;
+                    const fSpec = FUJITA_SCALE[simState.fujitaLevel];
+                    showBanner(`Supercélula gerou Tornado ${fSpec.code}!`, "fa-tornado text-rose-400");
+                    updateSupercellUI();
+                }
+            }
+
+            if (simState.tornadoActive) {
+                simState.tornadoFormation = Math.min(1, simState.tornadoFormation + dt * 0.65);
+            } else {
+                simState.tornadoFormation = Math.max(0, simState.tornadoFormation - dt * 0.8);
+            }
+
+            if (simState.tornadoFormation > 0.02) {
+                tornadoGroup.visible = true;
+                const fSpec = FUJITA_SCALE[simState.fujitaLevel];
+                const tx = simState.supercellPos.x + Math.sin(elapsedTime * 1.3) * 1.8;
+                const tz = simState.supercellPos.y + Math.cos(elapsedTime * 1.1) * 1.8;
+                const groundY = Math.max(-1.0, getTerrainHeight(tx, tz));
+                const cloudBaseY = 17.5 * verticalScale;
+
+                tornadoGroup.position.set(tx, 0, tz);
+
+                const form = simState.tornadoFormation;
+                const spinRate = 6.0 + simState.fujitaLevel * 2.8 + (simState.stormRotation / 100) * 5.0;
+
+                for (let s = 0; s < segmentCount; s++) {
+                    const t = s / (segmentCount - 1);
+                    const seg = funnelSegments[s];
+
+                    if (t > form) {
+                        seg.visible = false;
+                        continue;
+                    }
+                    seg.visible = true;
+
+                    const segY = cloudBaseY * (1 - t) + (groundY + 0.8) * t;
+                    const segH = (cloudBaseY - groundY) / segmentCount + 0.5;
+                    const radius = fSpec.funnelTop * (1 - t) + fSpec.funnelBottom * t;
+
+                    const wobbleX = Math.sin(elapsedTime * 4.5 + t * 5.5) * (0.4 + t * 0.9);
+                    const wobbleZ = Math.cos(elapsedTime * 4.2 + t * 5.0) * (0.4 + t * 0.9);
+
+                    seg.position.set(wobbleX, segY, wobbleZ);
+                    seg.scale.set(radius, segH * 0.5, radius);
+                    seg.rotation.y += dt * spinRate * (1 + t * 0.6);
+                }
+
+                const dPos = debrisGeo.attributes.position.array;
+                const baseRadius = fSpec.radius * 0.72 * form;
+                for (let i = 0; i < debrisCount; i++) {
+                    window._debrisAngles[i] += dt * (spinRate * 1.25);
+                    window._debrisHeights[i] += dt * 0.55;
+                    if (window._debrisHeights[i] > 1) window._debrisHeights[i] = 0;
+
+                    const hNorm = window._debrisHeights[i];
+                    const r = baseRadius * (0.45 + hNorm * 0.85) * window._debrisRadii[i];
+                    const idx = i * 3;
+                    dPos[idx] = Math.cos(window._debrisAngles[i]) * r;
+                    dPos[idx + 1] = groundY + 0.3 + hNorm * (6.5 + simState.fujitaLevel * 1.8);
+                    dPos[idx + 2] = Math.sin(window._debrisAngles[i]) * r;
+                }
+                debrisGeo.attributes.position.needsUpdate = true;
+                debrisMat.size = 0.55 + simState.fujitaLevel * 0.16;
+
+                if (form > 0.75) {
+                    applyTornadoDestruction(tx, tz, fSpec, dt);
+                }
+            } else {
+                tornadoGroup.visible = false;
+            }
+
+            animateFlyingTrees(dt);
+        }
+
+        function updateHailParticles(dt) {
+            if (simState.hailIntensity <= 0.02) {
+                hailMat.opacity = 0;
+                return;
+            }
+
+            hailMat.opacity = Math.min(0.95, 0.35 + simState.hailIntensity * 0.65);
+            hailMat.size = 0.48 + simState.hailIntensity * 0.68;
+
+            const pos = hailGeo.attributes.position.array;
+            const cx = simState.supercellPos.x;
+            const cz = simState.supercellPos.y;
+            const spread = 34;
+
+            for (let i = 0; i < hailCount; i++) {
+                const idx = i * 3;
+                pos[idx + 1] -= (38 + simState.hailIntensity * 22) * hailVelocities[i] * dt;
+
+                if (pos[idx + 1] < 0) {
+                    pos[idx] = cx + (Math.random() - 0.5) * spread;
+                    pos[idx + 1] = 20 + Math.random() * 14;
+                    pos[idx + 2] = cz + (Math.random() - 0.5) * spread;
+                }
+            }
+            hailGeo.attributes.position.needsUpdate = true;
+        }
+
+        function applyTornadoDestruction(tx, tz, fSpec, dt) {
+            const actionRadius = fSpec.radius;
+            const damagePerSec = fSpec.power * 145;
+
+            for (let i = 0; i < trees.length; i++) {
+                const t = trees[i];
+                if (t.destroyed) continue;
+
+                const dx = t.group.position.x - tx;
+                const dz = t.group.position.z - tz;
+                const dist = Math.hypot(dx, dz);
+
+                if (dist < actionRadius) {
+                    const proximity = 1 - (dist / actionRadius);
+                    t.health -= damagePerSec * (0.4 + proximity) * dt;
+
+                    t.group.rotation.z += Math.sin(dx) * 0.15;
+                    t.group.rotation.x += Math.cos(dz) * 0.15;
+
+                    if (t.health <= 0) {
+                        t.destroyed = true;
+                        simState.treesDestroyed++;
+                        updateDestructionCounters();
+
+                        if (simState.fujitaLevel >= 2) {
+                            t.flyingTime = 1.6;
+                            t.flyVel.set(
+                                (Math.random() - 0.5) * 14,
+                                12 + simState.fujitaLevel * 3.5,
+                                (Math.random() - 0.5) * 14
+                            );
+                        } else {
+                            t.group.rotation.z = Math.PI / 2.1;
+                            t.group.rotation.y = t.fallAngle;
+                            t.foliage.visible = false;
+                        }
+                    }
+                }
+            }
+
+            for (let i = 0; i < houses.length; i++) {
+                const h = houses[i];
+                if (h.destroyed) continue;
+
+                const dx = h.group.position.x - tx;
+                const dz = h.group.position.z - tz;
+                const dist = Math.hypot(dx, dz);
+
+                if (dist < actionRadius * 0.95) {
+                    const proximity = 1 - (dist / (actionRadius * 0.95));
+                    const structuralFactor = simState.fujitaLevel === 0 ? 0.15 : 1.0;
+                    h.health -= damagePerSec * 0.72 * structuralFactor * (0.35 + proximity) * dt;
+
+                    h.group.position.x = h.origPos.x + (Math.random() - 0.5) * 0.25 * proximity;
+                    h.group.position.z = h.origPos.z + (Math.random() - 0.5) * 0.25 * proximity;
+
+                    if (h.health <= 55 && !h.roofLost) {
+                        h.roofLost = true;
+                        h.roof.visible = false;
+                    }
+
+                    if (h.health <= 0 && simState.fujitaLevel >= 1) {
+                        h.destroyed = true;
+                        h.group.position.copy(h.origPos);
+                        h.body.visible = false;
+                        h.roof.visible = false;
+                        h.win.visible = false;
+                        h.rubbleGroup.visible = true;
+
+                        simState.housesDestroyed++;
+                        updateDestructionCounters();
+                    }
+                } else {
+                    h.group.position.x = h.origPos.x;
+                    h.group.position.z = h.origPos.z;
+                }
+            }
+        }
+
+        function animateFlyingTrees(dt) {
+            for (let i = 0; i < trees.length; i++) {
+                const t = trees[i];
+                if (t.destroyed && t.flyingTime > 0) {
+                    t.flyingTime -= dt;
+                    t.group.position.x += t.flyVel.x * dt;
+                    t.group.position.y += t.flyVel.y * dt;
+                    t.group.position.z += t.flyVel.z * dt;
+                    t.flyVel.y -= 18 * dt;
+                    t.group.rotation.x += 6 * dt;
+                    t.group.rotation.z += 5 * dt;
+
+                    if (t.flyingTime <= 0) {
+                        t.group.visible = false;
+                    }
+                }
+            }
+        }
+
+        // --- MOTOR DE FÍSICA ATMOSFÉRICA ---
+        let lastLightningTime = 0;
+
+        /**
+         * Converte o azimute meteorológico de "Direção de Origem" (0°=Norte, 90°=Leste, 180°=Sul, 270°=Oeste)
+         * para o vetor unitário de deslocamento do vento na cena 3D (onde -Z = Norte, +Z = Sul, +X = Leste, -X = Oeste).
+         * Exemplo: Vento de Norte (0°) sopra PARA o Sul (vx = 0, vz = +1).
+         *          Vento de Leste (90°) sopra PARA o Oeste (vx = -1, vz = 0).
+         *          Vento de Sul (180°) sopra PARA o Norte (vx = 0, vz = -1).
+         *          Vento de Oeste (270°) sopra PARA o Leste (vx = +1, vz = 0).
+         */
+        function getWindFlowVector(deg) {
+            const rad = (deg * Math.PI) / 180;
+            return {
+                x: -Math.sin(rad),
+                z: Math.cos(rad)
+            };
+        }
+
+        function updateWindStreaksAndInstruments(dt, elapsedTime, flowDir, gustWindSpeed, windVx, windVz) {
+            // Atualiza rotação do anemômetro e direção da biruta na torre meteorológica
+            if (anemometerCups) {
+                anemometerCups.rotation.y += dt * (0.6 + gustWindSpeed * 0.28);
+            }
+            if (windSockGroup) {
+                // O cone aponta para +Z local; atan2(flowDir.x, flowDir.z) alinha +Z com a direção para onde o vento sopra
+                const targetYaw = Math.atan2(flowDir.x, flowDir.z) + Math.sin(elapsedTime * 5.5) * 0.08;
+                windSockGroup.rotation.y = targetYaw;
+                // Inclinação da biruta conforme a intensidade do vento
+                const liftFactor = Math.min(1, gustWindSpeed / 65);
+                windSockGroup.children[1].rotation.x = Math.PI / 2 + (1 - liftFactor) * 0.65;
+            }
+
+            // Atualiza as linhas de fluxo de vento 3D
+            if (!windStreakGeo || !windStreakLines) return;
+            const normWind = Math.min(1, gustWindSpeed / 120);
+            windStreakLines.material.opacity = gustWindSpeed < 3 ? 0 : (0.12 + normWind * 0.34);
+
+            const pos = windStreakGeo.attributes.position.array;
+            const centers = window._windStreakCenters;
+            const streakLen = 1.4 + normWind * 6.5;
+
+            for (let i = 0; i < windStreakCount; i++) {
+                const cIdx = i * 3;
+                const pIdx = i * 6;
+                const sp = windStreakSpeeds[i];
+
+                // Turbulência ondulatória perpendicular ao fluxo
+                const turb = Math.sin(elapsedTime * 2.4 + i) * 0.45 * normWind;
+                centers[cIdx] += (windVx * 1.45 * sp - flowDir.z * turb) * dt;
+                centers[cIdx + 2] += (windVz * 1.45 * sp + flowDir.x * turb) * dt;
+
+                if (centers[cIdx] > 65) centers[cIdx] -= 130;
+                if (centers[cIdx] < -65) centers[cIdx] += 130;
+                if (centers[cIdx + 2] > 65) centers[cIdx + 2] -= 130;
+                if (centers[cIdx + 2] < -65) centers[cIdx + 2] += 130;
+
+                const cx = centers[cIdx];
+                const cy = centers[cIdx + 1] + Math.sin(elapsedTime * 3.1 + i * 0.7) * 0.12 * normWind;
+                const cz = centers[cIdx + 2];
+
+                pos[pIdx] = cx - flowDir.x * streakLen * 0.5;
+                pos[pIdx + 1] = cy;
+                pos[pIdx + 2] = cz - flowDir.z * streakLen * 0.5;
+
+                pos[pIdx + 3] = cx + flowDir.x * streakLen * 0.5;
+                pos[pIdx + 4] = cy;
+                pos[pIdx + 5] = cz + flowDir.z * streakLen * 0.5;
+            }
+            windStreakGeo.attributes.position.needsUpdate = true;
+        }
+
+        function updateAtmosphere(dt, elapsedTime) {
+            const angleDiffSouth = Math.abs(((simState.windDir - 180 + 540) % 360) - 180);
+            const isPolarWind = angleDiffSouth <= 50 && simState.windSpeed >= 28;
+
+            if (isPolarWind) {
+                simState.isColdFrontActive = true;
+                simState.coldFrontProgress = Math.min(1, simState.coldFrontProgress + dt * (simState.windSpeed / 220));
+            } else {
+                simState.coldFrontProgress = Math.max(0, simState.coldFrontProgress - dt * 0.12);
+                if (simState.coldFrontProgress <= 0.05) simState.isColdFrontActive = false;
+            }
+
+            // Rajadas naturais de vento (turbulência dinâmica em torno da velocidade configurada)
+            const gustFactor = 1 + Math.sin(elapsedTime * 1.35) * 0.14 + Math.sin(elapsedTime * 3.4) * 0.07;
+            const effectiveWindSpeed = simState.windSpeed * gustFactor;
+
+            // --- CICLO ASTRONÔMICO DIA / NOITE ---
+            const dNow = new Date(simState.simDateMs);
+            const hourFloat = dNow.getHours() + dNow.getMinutes() / 60 + dNow.getSeconds() / 3600;
+            // Ângulo solar: 06:00 = nascer (0 rad), 12:00 = zênite (PI/2), 18:00 = pôr (PI), 00:00 = nadir (-PI/2)
+            const sunAngle = ((hourFloat - 6) / 24) * Math.PI * 2;
+            const sunElevation = Math.sin(sunAngle); // -1 (meia-noite) a +1 (meio-dia)
+            const sunHorizontal = Math.cos(sunAngle);
+
+            const sunOrbitRadius = 125;
+            sunLight.position.set(
+                sunHorizontal * sunOrbitRadius,
+                sunElevation * sunOrbitRadius,
+                Math.sin(sunAngle * 0.5) * 42 + 28
+            );
+            sunMesh.position.copy(sunLight.position).multiplyScalar(2.9);
+
+            // Lua em oposição ao Sol
+            const moonElevation = -sunElevation;
+            moonLight.position.set(
+                -sunHorizontal * sunOrbitRadius,
+                moonElevation * sunOrbitRadius,
+                -28
+            );
+            moonMesh.position.copy(moonLight.position).multiplyScalar(2.9);
+
+            // Fatores suaves de Dia (0..1), Crepúsculo (0..1) e Noite (0..1)
+            const dayFactor = Math.max(0, Math.min(1, (sunElevation + 0.12) / 0.45));
+            const nightFactor = Math.max(0, Math.min(1, (-sunElevation + 0.08) / 0.42));
+            const twilightFactor = Math.max(0, 1 - Math.abs(sunElevation) / 0.28);
+
+            // Radiação solar aquece durante o dia e resfria ligeiramente durante a madrugada
+            const diurnalTempOffset = sunElevation * 3.2;
+
+            const greenhouseEffect = (simState.pollution / 100) * 5.5;
+            const coldFrontCooling = simState.coldFrontProgress * (8 + (effectiveWindSpeed / 120) * 9);
+            const rainCooling = simState.rainIntensity * 3.0;
+            const targetTemp = simState.baseTemp + diurnalTempOffset + greenhouseEffect - coldFrontCooling - rainCooling;
+            simState.actualTemp += (targetTemp - simState.actualTemp) * Math.min(1, dt * 1.8);
+
+            const lowPressureFactor = Math.max(0, (1018 - simState.pressure) / 58);
+            const supercellBoost = simState.supercellActive ? 0.28 : 0;
+            const targetHumidity = Math.min(100, Math.max(15, 32 + lowPressureFactor * 65 + (simState.coldFrontProgress * 15) + supercellBoost * 40));
+            simState.humidity += (targetHumidity - simState.humidity) * Math.min(1, dt * 2.0);
+
+            const targetClouds = Math.min(1, Math.max(0.05, lowPressureFactor * 1.15 + simState.coldFrontProgress * 0.35 + supercellBoost));
+            simState.cloudDensity += (targetClouds - simState.cloudDensity) * Math.min(1, dt * 1.5);
+
+            const precipTrigger = Math.max(0, (simState.cloudDensity - 0.55) / 0.45);
+            if (simState.actualTemp <= 1.5) {
+                simState.snowIntensity = precipTrigger;
+                simState.rainIntensity = 0;
+            } else {
+                simState.rainIntensity = precipTrigger;
+                simState.snowIntensity = 0;
+            }
+
+            const stormFactor = Math.max(0, (992 - simState.pressure) / 32) * (effectiveWindSpeed > 35 ? 1 : 0.5);
+            const baseStorm = simState.rainIntensity > 0.35 ? Math.min(1, stormFactor) : 0;
+            simState.stormIntensity = simState.supercellActive ? Math.max(baseStorm, 0.75) : baseStorm;
+
+            if (simState.stormIntensity > 0.25 && elapsedTime - lastLightningTime > (3.5 - simState.stormIntensity * 2.2)) {
+                if (Math.random() < dt * 2.8) {
+                    triggerLightning();
+                    lastLightningTime = elapsedTime;
+                }
+            }
+
+            const windDispersion = (effectiveWindSpeed / 120) * 0.55;
+            const rainWashout = simState.rainIntensity * 0.45;
+            const effectivePoll = Math.max(0, Math.min(100, simState.pollution * (1 - windDispersion - rainWashout)));
+            simState.airQuality = Math.round(Math.max(5, 100 - effectivePoll * 0.92));
+
+            if (simState.rainIntensity > 0.3 && simState.freezeLevel < 0.8) {
+                simState.waterLevel = Math.min(2.2, simState.waterLevel + dt * simState.rainIntensity * 0.22);
+            } else if (simState.freezeLevel < 0.8) {
+                simState.waterLevel = Math.max(0, simState.waterLevel - dt * 0.12);
+            }
+            waterMesh.position.y = -1.2 + simState.waterLevel;
+
+            const prevFreeze = simState.freezeLevel;
+            if (simState.actualTemp < 0) {
+                const freezeRate = Math.min(0.45, (Math.abs(simState.actualTemp) / 14) * 0.35 + 0.06);
+                simState.freezeLevel = Math.min(1, simState.freezeLevel + dt * freezeRate);
+                if (prevFreeze < 0.95 && simState.freezeLevel >= 0.95) {
+                    showBanner("Abaixo de 0°C: Rios e lagos congelados!", "fa-icicles text-cyan-300");
+                }
+            } else {
+                const meltRate = Math.min(0.5, (simState.actualTemp / 15) * 0.35 + 0.05);
+                simState.freezeLevel = Math.max(0, simState.freezeLevel - dt * meltRate);
+            }
+
+            // Cor da água e transição para gelo
+            const liquidCol = new THREE.Color(0x0284c7);
+            const iceCol = new THREE.Color(0xe0f2fe);
+            waterMat.color.copy(liquidCol).lerp(iceCol, simState.freezeLevel);
+            waterMat.roughness = 0.14 + simState.freezeLevel * 0.45;
+            waterMat.metalness = 0.55 * (1 - simState.freezeLevel);
+
+            const flowDir = getWindFlowVector(simState.windDir);
+            const windSpeedUnits = (effectiveWindSpeed / 120) * 18;
+            const windVx = flowDir.x * windSpeedUnits;
+            const windVz = flowDir.z * windSpeedUnits;
+
+            const skyDay = new THREE.Color(0x38bdf8);
+            const skyTwilight = new THREE.Color(0xf97316);
+            const skyNight = new THREE.Color(0x060b19);
+            const skyStorm = new THREE.Color(0x1e293b);
+            const skySmog = new THREE.Color(0x78716c);
+            const skyCold = new THREE.Color(0x94a3b8);
+
+            // Mistura gradual entre Noite -> Crepúsculo (Amanhecer/Entardecer) -> Dia
+            const currentSky = skyNight.clone().lerp(skyDay, dayFactor);
+            if (twilightFactor > 0.01) {
+                currentSky.lerp(skyTwilight, twilightFactor * 0.52 * (1 - simState.cloudDensity * 0.5));
+            }
+            currentSky.lerp(skyCold, simState.coldFrontProgress * 0.55);
+            currentSky.lerp(skyStorm, Math.min(1, simState.cloudDensity * 0.85 + (simState.supercellActive ? 0.25 : 0)));
+            currentSky.lerp(skySmog, (effectivePoll / 100) * 0.72);
+
+            scene.background.copy(currentSky);
+            scene.fog.color.copy(currentSky);
+            scene.fog.density = 0.0021 + (simState.cloudDensity * 0.0026) + ((effectivePoll / 100) * 0.009);
+
+            // Iluminação Solar, Lunar, Ambiente e Estrelas
+            const skyClearness = Math.max(0.15, 1 - simState.cloudDensity * 0.85 - (effectivePoll / 100) * 0.4);
+            sunLight.intensity = Math.max(0, sunElevation) * 1.45 * skyClearness;
+            sunLight.color.setHex(twilightFactor > 0.35 ? 0xfdba74 : 0xfffbeb);
+            sunMesh.visible = sunElevation > -0.06 && skyClearness > 0.25;
+            sunMesh.material.color.setHex(twilightFactor > 0.35 ? 0xfb923c : 0xfef08a);
+
+            moonLight.intensity = Math.max(0, moonElevation) * 0.42 * skyClearness;
+            moonMesh.visible = moonElevation > -0.05 && skyClearness > 0.25;
+
+            ambientLight.intensity = 0.24 + dayFactor * 0.46;
+            ambientLight.color.setHex(nightFactor > 0.5 ? 0x3b82f6 : 0xdbeafe);
+            if (hemiLight) {
+                hemiLight.intensity = 0.22 + dayFactor * 0.32;
+                hemiLight.color.setHex(nightFactor > 0.5 ? 0x1e3a8a : 0x93c5fd);
+            }
+
+            if (starMat) {
+                starMat.opacity = nightFactor * Math.max(0, 1 - simState.cloudDensity * 1.35) * 0.92;
+            }
+
+            // Luzes das janelas da cidade e farol da torre acendem automaticamente ao anoitecer
+            const isNightLightsOn = sunElevation < 0.08 || simState.cloudDensity > 0.78;
+            if (windowLitMat) {
+                windowLitMat.color.setHex(isNightLightsOn ? 0xfef08a : 0x334155);
+            }
+            if (towerBeaconMat) {
+                const blink = Math.sin(elapsedTime * 5) > 0;
+                towerBeaconMat.color.setHex(isNightLightsOn && blink ? 0xff2a55 : 0x475569);
+            }
+
+            updateTerrainColors();
+
+            clouds.forEach(c => {
+                c.group.position.x += windVx * dt * c.speedFactor;
+                c.group.position.z += windVz * dt * c.speedFactor;
+
+                if (c.group.position.x > 65) c.group.position.x -= 130;
+                if (c.group.position.x < -65) c.group.position.x += 130;
+                if (c.group.position.z > 65) c.group.position.z -= 130;
+                if (c.group.position.z < -65) c.group.position.z += 130;
+
+                const targetScale = c.baseScale * (0.3 + simState.cloudDensity * 1.15);
+                c.group.scale.setScalar(targetScale);
+                c.mat.opacity = Math.min(0.95, 0.15 + simState.cloudDensity * 0.82);
+
+                const cloudColor = new THREE.Color(0xffffff);
+                cloudColor.lerp(new THREE.Color(0x334155), simState.cloudDensity * 0.75);
+                if (effectivePoll > 40) {
+                    cloudColor.lerp(new THREE.Color(0xa16207), (effectivePoll - 40) / 100);
+                }
+                c.mat.color.copy(cloudColor);
+            });
+
+            updateWindStreaksAndInstruments(dt, elapsedTime, flowDir, effectiveWindSpeed, windVx, windVz);
+            updateSupercellAndTornado(dt, elapsedTime, windVx, windVz);
+
+            // Frente fria avança exatamente a partir da Direção de Origem do vento
+            if (simState.coldFrontProgress > 0.02) {
+                coldFrontMat.opacity = Math.sin(simState.coldFrontProgress * Math.PI) * 0.28;
+                const frontTravel = -60 + simState.coldFrontProgress * 115;
+                coldFrontMesh.position.set(flowDir.x * frontTravel, 12, flowDir.z * frontTravel);
+                coldFrontMesh.rotation.y = Math.atan2(flowDir.x, flowDir.z);
+            } else {
+                coldFrontMat.opacity = 0;
+            }
+
+            // Árvores inclinam na direção exata para onde o vento sopra (com rajadas e retorno elástico)
+            const leanBase = (effectiveWindSpeed / 120) * 0.34;
+            trees.forEach(t => {
+                if (t.destroyed) return;
+                const gustSway = leanBase + Math.sin(elapsedTime * (2.2 + effectiveWindSpeed * 0.07) + t.phase) * (leanBase * 0.42);
+                // Rotação em Z negativo inclina para +X; rotação em X positivo inclina para +Z
+                t.group.rotation.z = -flowDir.x * gustSway;
+                t.group.rotation.x = flowDir.z * gustSway;
+            });
+
+            updatePrecipitation(dt, windVx, windVz);
+            updateForestFire(dt);
+
+            updateTelemetryUI(effectivePoll, sunElevation);
+            updateMissionProgress(dt);
+            const tornadoAudioPower = simState.tornadoActive ? (0.35 + (simState.fujitaLevel / 5) * 0.65) : 0;
+            audioEngine.update(
+                effectiveWindSpeed,
+                Math.max(simState.rainIntensity, simState.snowIntensity * 0.4),
+                tornadoAudioPower,
+                simState.hailIntensity,
+                simState.audioEnabled,
+                simState.isPaused
+            );
+        }
+
+        let snowAccumulation = 0;
+        function updateTerrainColors() {
+            if (simState.snowIntensity > 0.2) {
+                snowAccumulation = Math.min(1, snowAccumulation + 0.004 * simState.snowIntensity);
+            } else if (simState.actualTemp > 4) {
+                snowAccumulation = Math.max(0, snowAccumulation - 0.005);
+            }
+
+            const colorAttr = terrainGeo.attributes.color;
+            const grassCol = new THREE.Color(0x22c55e);
+            const dryGrassCol = new THREE.Color(0xa16207);
+            const rockCol = new THREE.Color(0x64748b);
+            const sandCol = new THREE.Color(0xd97706);
+            const snowCol = new THREE.Color(0xf8fafc);
+
+            const heatDryness = Math.max(0, Math.min(1, (simState.actualTemp - 28) / 18));
+            const baseGreen = grassCol.clone().lerp(dryGrassCol, heatDryness);
+            const baseHeights = window._baseHeights;
+
+            for (let i = 0; i < baseHeights.length; i++) {
+                const h = baseHeights[i];
+                const c = new THREE.Color();
+
+                if (h < -0.5) {
+                    c.copy(sandCol);
+                } else if (h > 9.5) {
+                    c.copy(rockCol);
+                } else {
+                    c.copy(baseGreen);
+                }
+
+                const altitudeSnow = h > 11 && simState.actualTemp < 8 ? (h - 11) / 6 : 0;
+                const totalSnow = Math.min(1, snowAccumulation + altitudeSnow);
+                if (totalSnow > 0.05) {
+                    c.lerp(snowCol, totalSnow);
+                }
+
+                colorAttr.setXYZ(i, c.r, c.g, c.b);
+            }
+            colorAttr.needsUpdate = true;
+        }
+
+        function updatePrecipitation(dt, windVx, windVz) {
+            const activePrecip = Math.max(simState.rainIntensity, simState.snowIntensity);
+            if (activePrecip <= 0.03) {
+                precipMat.opacity = 0;
+                return;
+            }
+
+            const isSnow = simState.snowIntensity > simState.rainIntensity;
+            precipMat.color.setHex(isSnow ? 0xffffff : (simState.pollution > 65 ? 0xd9f99d : 0x7dd3fc));
+            precipMat.size = isSnow ? 0.58 : 0.36;
+            precipMat.opacity = Math.min(0.85, activePrecip * 0.9);
+
+            const fallSpeed = isSnow ? 7.5 : 32.0;
+            const driftMult = isSnow ? 1.35 : 1.15;
+            const pos = precipGeo.attributes.position.array;
+
+            for (let i = 0; i < precipCount; i++) {
+                const idx = i * 3;
+                pos[idx] += windVx * dt * driftMult;
+                pos[idx + 1] -= fallSpeed * precipVelocities[i] * dt;
+                pos[idx + 2] += windVz * dt * driftMult;
+
+                if (pos[idx] > 57.5) pos[idx] -= 115;
+                if (pos[idx] < -57.5) pos[idx] += 115;
+                if (pos[idx + 2] > 57.5) pos[idx + 2] -= 115;
+                if (pos[idx + 2] < -57.5) pos[idx + 2] += 115;
+
+                if (pos[idx + 1] < -1) {
+                    pos[idx + 1] = 36;
+                    pos[idx] = (Math.random() - 0.5) * 115;
+                    pos[idx + 2] = (Math.random() - 0.5) * 115;
+                }
+            }
+            precipGeo.attributes.position.needsUpdate = true;
+        }
+
+        function updateForestFire(dt) {
+            if (simState.forestFireLevel <= 0.01) {
+                fireMat.opacity = 0;
+                return;
+            }
+
+            if (simState.rainIntensity > 0.25) {
+                simState.forestFireLevel = Math.max(0, simState.forestFireLevel - dt * simState.rainIntensity * 0.32);
+            }
+
+            fireMat.opacity = simState.forestFireLevel * 0.9;
+            const pos = fireGeo.attributes.position.array;
+            for (let i = 0; i < fireCount; i++) {
+                const idx = i * 3;
+                pos[idx + 1] += dt * 4.5;
+                if (pos[idx + 1] > 8) {
+                    pos[idx + 1] = 1.5;
+                }
+            }
+            fireGeo.attributes.position.needsUpdate = true;
+        }
+
+        // --- TELEMETRIA E MISSÕES ---
+        function updateTelemetryUI(effectivePoll, sunElevation = 0.5) {
+            const tempEl = document.getElementById('tel-temp');
+            tempEl.textContent = `${simState.actualTemp.toFixed(1)}°C`;
+            tempEl.className = simState.actualTemp <= 2
+                ? "text-xs font-bold text-cyan-300"
+                : simState.actualTemp >= 32
+                    ? "text-xs font-bold text-orange-400"
+                    : "text-xs font-bold text-white";
+
+            document.getElementById('tel-humidity').textContent = `${Math.round(simState.humidity)}%`;
+
+            const hailEl = document.getElementById('tel-hail');
+            const hailIcon = document.getElementById('tel-hail-icon');
+            if (simState.hailIntensity <= 0.02) {
+                hailEl.textContent = "Não";
+                hailEl.className = "text-xs font-bold text-slate-400";
+                hailIcon.className = "fa-solid fa-cloud-meatball text-slate-400 text-xs";
+            } else if (simState.hailIntensity < 0.4) {
+                hailEl.textContent = "Leve";
+                hailEl.className = "text-xs font-bold text-sky-300";
+                hailIcon.className = "fa-solid fa-cloud-meatball text-sky-300 text-xs";
+            } else if (simState.hailIntensity < 0.75) {
+                hailEl.textContent = "Severo";
+                hailEl.className = "text-xs font-bold text-cyan-300";
+                hailIcon.className = "fa-solid fa-cloud-meatball text-cyan-300 text-xs";
+            } else {
+                hailEl.textContent = "Gigante!";
+                hailEl.className = "text-xs font-bold text-amber-300";
+                hailIcon.className = "fa-solid fa-cloud-meatball text-amber-300 text-xs";
+            }
+
+            const aqiEl = document.getElementById('tel-aqi');
+            if (simState.airQuality >= 75) {
+                aqiEl.textContent = `${simState.airQuality}`;
+                aqiEl.className = "text-xs font-bold text-emerald-400";
+            } else if (simState.airQuality >= 45) {
+                aqiEl.textContent = `${simState.airQuality}`;
+                aqiEl.className = "text-xs font-bold text-yellow-400";
+            } else {
+                aqiEl.textContent = `${simState.airQuality}`;
+                aqiEl.className = "text-xs font-bold text-rose-400";
+            }
+
+            const waterEl = document.getElementById('tel-water');
+            const waterIconEl = document.getElementById('tel-water-icon');
+            if (simState.freezeLevel >= 0.85) {
+                waterEl.textContent = "Congelado";
+                waterEl.className = "text-xs font-bold text-cyan-200";
+                waterIconEl.className = "fa-solid fa-icicles text-cyan-300 text-xs";
+            } else if (simState.freezeLevel > 0.1) {
+                waterEl.textContent = `Gelo ${Math.round(simState.freezeLevel * 100)}%`;
+                waterEl.className = "text-xs font-bold text-sky-200";
+                waterIconEl.className = "fa-solid fa-snowflake text-sky-300 text-xs";
+            } else {
+                waterEl.textContent = "Líquido";
+                waterEl.className = "text-xs font-bold text-sky-300";
+                waterIconEl.className = "fa-solid fa-water text-sky-400 text-xs";
+            }
+
+            const condEl = document.getElementById('weather-condition-text');
+            const iconEl = document.getElementById('weather-main-icon');
+
+            if (simState.tornadoActive) {
+                const fCode = FUJITA_SCALE[simState.fujitaLevel].code;
+                condEl.textContent = `Alerta: Tornado ${fCode} no Vale!`;
+                condEl.className = "text-xs font-extrabold text-rose-400 truncate";
+                iconEl.className = "fa-solid fa-tornado text-base text-rose-400";
+            } else if (simState.supercellActive) {
+                condEl.textContent = simState.hailIntensity > 0.1
+                    ? `Supercélula (${simState.cloudTopHeight.toFixed(1)} km) + Granizo`
+                    : `Supercélula (${simState.cloudTopHeight.toFixed(1)} km)`;
+                condEl.className = "text-xs font-bold text-purple-300 truncate";
+                iconEl.className = "fa-solid fa-cloud-bolt text-base text-purple-300";
+            } else if (simState.snowIntensity > 0.35) {
+                condEl.textContent = "Nevasca e Frio Intenso";
+                condEl.className = "text-xs font-semibold text-cyan-300 truncate";
+                iconEl.className = "fa-solid fa-snowflake text-base text-cyan-200";
+            } else if (simState.stormIntensity > 0.3) {
+                condEl.textContent = "Tempestade Severa com Raios";
+                condEl.className = "text-xs font-semibold text-purple-300 truncate";
+                iconEl.className = "fa-solid fa-cloud-bolt text-base text-amber-300";
+            } else if (simState.rainIntensity > 0.25) {
+                condEl.textContent = simState.pollution > 65 ? "Chuva Ácida Moderada" : "Chuva Contínua no Vale";
+                condEl.className = "text-xs font-semibold text-sky-300 truncate";
+                iconEl.className = "fa-solid fa-cloud-showers-heavy text-base text-sky-300";
+            } else if (effectivePoll > 60) {
+                condEl.textContent = "Alerta de Smog Urbano";
+                condEl.className = "text-xs font-semibold text-yellow-400 truncate";
+                iconEl.className = "fa-solid fa-smog text-base text-yellow-300";
+            } else if (simState.cloudDensity > 0.45) {
+                condEl.textContent = "Parcialmente Nublado";
+                condEl.className = "text-xs font-semibold text-slate-200 truncate";
+                iconEl.className = sunElevation < 0 ? "fa-solid fa-cloud-moon text-base text-indigo-300" : "fa-solid fa-cloud-sun text-base text-slate-200";
+            } else if (sunElevation < -0.05) {
+                condEl.textContent = "Noite Limpa e Estrelada";
+                condEl.className = "text-xs font-semibold text-indigo-300 truncate";
+                iconEl.className = "fa-solid fa-moon text-base text-indigo-300";
+            } else {
+                condEl.textContent = "Céu Limpo e Ensolarado";
+                condEl.className = "text-xs font-semibold text-amber-300 truncate";
+                iconEl.className = "fa-solid fa-sun text-base text-amber-300";
+            }
+        }
+
+        function updateMissionProgress(dt) {
+            const idx = simState.currentMission;
+            let prog = simState.missionProgress;
+
+            if (idx === 0) {
+                prog = (1 - simState.forestFireLevel) * 100;
+                if (simState.waterLevel > 1.85) {
+                    showBanner("Cuidado! Nível do rio muito alto!", "fa-water text-rose-400");
+                }
+            } else if (idx === 1) {
+                if (simState.airQuality >= 82) {
+                    prog = Math.min(100, prog + dt * 28);
+                } else {
+                    prog = Math.max(0, prog - dt * 10);
+                }
+            } else if (idx === 2) {
+                if (simState.snowIntensity > 0.35 && simState.actualTemp < 1.5) {
+                    prog = Math.min(100, prog + dt * 25);
+                } else {
+                    prog = Math.max(0, prog - dt * 8);
+                }
+            } else if (idx === 3) {
+                prog = simState.freezeLevel * 100;
+            }
+
+            simState.missionProgress = prog;
+            document.getElementById('mission-percent').textContent = `${Math.round(prog)}%`;
+            document.getElementById('mission-progress-bar').style.width = `${Math.round(prog)}%`;
+
+            if (prog >= 100 && !simState.completedMissions[idx]) {
+                simState.completedMissions[idx] = true;
+                simState.score += missions[idx].reward;
+                document.getElementById('hud-score-pill').textContent = `${simState.score} pts`;
+                document.getElementById('mission-points').textContent = `${simState.score} Pontos`;
+                audioEngine.playSuccess();
+                showBanner(`Missão Concluída! +${missions[idx].reward} Pontos!`, "fa-trophy text-amber-400");
+            }
+        }
+
+        // --- RESPONSIVIDADE (ROTAÇÃO RETRATO/PAISAGEM) E LOOP PRINCIPAL ---
+        function handleResize() {
+            if (!camera || !renderer) return;
+            camera.fov = getResponsiveFov();
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        window.addEventListener('resize', handleResize);
+        window.addEventListener('orientationchange', () => setTimeout(handleResize, 120));
+
+        let clock = null;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (!sceneInitialized || !clock) return;
+            const realDt = Math.min(clock.getDelta(), 0.1);
+
+            updateKeyboardCamera(realDt);
+
+            if (!simState.isPaused) {
+                const simDt = realDt * simState.timeSpeed;
+                simState.simElapsedTime += simDt;
+
+                simState.simDateMs += simDt * 15 * 60 * 1000;
+                updateTimeSidebarUI();
+
+                radarDome.rotation.y += simDt * (0.5 + simState.windSpeed * 0.05);
+                updateAtmosphere(simDt, simState.simElapsedTime);
+            } else {
+                audioEngine.update(0, 0, 0, 0, simState.audioEnabled, true);
+            }
+
+            controls.update();
+            enforceCameraCollision();
+            renderer.render(scene, camera);
+        }
+
+        function bootstrapSimulator() {
+            if (typeof window.THREE === 'undefined') {
+                setTimeout(bootstrapSimulator, 100);
+                return;
+            }
+            init3DScene();
+            clock = new THREE.Clock();
+            updateTimeSidebarUI();
+            syncControlsToState();
+            updateDestructionCounters();
+            selectMission(0);
+            animate();
+        }
+
+        if (document.readyState === 'complete') {
+            bootstrapSimulator();
+        } else {
+            window.addEventListener('load', bootstrapSimulator);
+        }
+    </script>
+</body>
+</html>
