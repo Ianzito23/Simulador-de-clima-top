@@ -182,34 +182,48 @@
 </head>
 <body class="text-slate-100">
 
+    <!-- ========================================================================= -->
+    <!-- MENU INICIAL DE APRESENTAÇÃO ESCOLAR (ANTES DE COMEÇAR O JOGO)            -->
+    <!-- ========================================================================= -->
+    <div id="start-menu-overlay" class="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 transition-opacity duration-500">
+        <div class="glass-panel rounded-3xl p-7 sm:p-10 max-w-2xl w-full flex flex-col md:flex-row items-center justify-between gap-7 md:gap-9 border border-sky-400/30 shadow-2xl">
+            
+            <!-- Lado Esquerdo: Título do Jogo e Botão Iniciar -->
+            <div class="flex flex-col items-center md:items-start text-center md:text-left flex-1">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg mb-4 border border-sky-300/30">
+                    <i class="fa-solid fa-cloud-sun-rain text-2xl text-amber-300"></i>
+                </div>
+                <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
+                    Simulador de clima <span class="text-sky-400">top</span>
+                </h1>
+                <button type="button" onclick="startGame()" class="mt-6 w-full sm:w-auto min-h-[52px] px-8 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 active:scale-95 text-white font-extrabold text-sm sm:text-base shadow-lg border border-sky-300/40 flex items-center justify-center gap-2.5 transition cursor-pointer">
+                    <i class="fa-solid fa-play"></i>
+                    <span>Iniciar Simulação</span>
+                </button>
+            </div>
+
+            <!-- Divisor Responsivo -->
+            <div class="w-full h-px md:w-px md:h-36 bg-slate-700/75 shrink-0"></div>
+
+            <!-- Lado Direito: Turma e Integrantes -->
+            <div class="flex flex-col items-center md:items-start text-center md:text-left shrink-0 space-y-2.5">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs sm:text-sm font-extrabold uppercase tracking-wider">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                    <span>Oitavo ano A</span>
+                </div>
+                <p class="text-lg sm:text-xl font-bold text-white tracking-tight pt-1">
+                    Ian, Lucas e Samuel
+                </p>
+            </div>
+
+        </div>
+    </div>
+
     <!-- Container 3D Fullscreen -->
     <div id="canvas-container"></div>
 
     <!-- Flash de Relâmpago -->
     <div id="lightning-overlay" class="fixed inset-0 bg-white pointer-events-none opacity-0 transition-opacity duration-75 z-10"></div>
-
-    <!-- ========================================================================= -->
-    <!-- PAINEL FLUTUANTE DO RADAR DOPPLER (DBZ)                                    -->
-    <!-- ========================================================================= -->
-    <div id="doppler-panel" class="hidden fixed left-2.5 sm:left-4 top-[calc(108px+var(--safe-top))] z-25 glass-panel rounded-2xl p-2.5 w-[166px] sm:w-[196px] pointer-events-auto shadow-2xl">
-        <div class="flex items-center justify-between mb-1.5">
-            <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300 flex items-center gap-1">
-                <i class="fa-solid fa-satellite-dish animate-pulse"></i> Radar dBZ
-            </span>
-            <button onclick="toggleDopplerRadar()" class="text-slate-400 hover:text-white text-xs px-1 cursor-pointer" aria-label="Fechar Radar">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-        </div>
-        <div class="relative rounded-xl overflow-hidden border border-slate-700/80 bg-slate-950 aspect-square">
-            <canvas id="doppler-canvas" width="220" height="220" class="w-full h-full block"></canvas>
-        </div>
-        <div class="flex items-center justify-between text-[9px] font-mono-tech text-slate-300 mt-1.5">
-            <span class="text-sky-400">20</span>
-            <span class="text-emerald-400">35</span>
-            <span class="text-yellow-400">50</span>
-            <span class="text-rose-500">65+ dBZ</span>
-        </div>
-    </div>
 
     <!-- ========================================================================= -->
     <!-- SONDA METEOROLÓGICA INTERATIVA (CLIQUE / TOQUE NO TERRENO 3D)             -->
@@ -317,19 +331,13 @@
                 </div>
             </div>
 
-            <!-- Botões Rápidos: Radar Doppler, Áudio, Câmera, Reconstruir -->
+            <!-- Botões Rápidos: Áudio e Câmera -->
             <div class="flex items-center gap-1.5 shrink-0">
-                <button id="btn-radar" onclick="toggleDopplerRadar()" aria-label="Radar Doppler" title="Radar Doppler (dBZ)" class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-slate-800/85 hover:bg-slate-700 active:scale-95 border border-slate-700/80 flex items-center justify-center text-emerald-300 transition cursor-pointer">
-                    <i class="fa-solid fa-satellite-dish text-sm sm:text-base"></i>
-                </button>
                 <button id="btn-audio" aria-label="Som" title="Alternar Áudio" class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-slate-800/85 hover:bg-slate-700 active:scale-95 border border-slate-700/80 flex items-center justify-center text-slate-200 transition cursor-pointer">
                     <i id="audio-icon" class="fa-solid fa-volume-xmark text-rose-400 text-sm sm:text-base"></i>
                 </button>
                 <button id="btn-reset-cam" aria-label="Centralizar Câmera" title="Centralizar Câmera" class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-slate-800/85 hover:bg-slate-700 active:scale-95 border border-slate-700/80 flex items-center justify-center text-sky-300 transition cursor-pointer">
                     <i class="fa-solid fa-crosshairs text-sm sm:text-base"></i>
-                </button>
-                <button id="btn-rebuild-top" aria-label="Reconstruir Vale" title="Reconstruir Vale" class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-slate-800/85 hover:bg-slate-700 active:scale-95 border border-slate-700/80 flex items-center justify-center text-amber-300 transition cursor-pointer">
-                    <i class="fa-solid fa-hammer text-sm sm:text-base"></i>
                 </button>
             </div>
         </div>
@@ -345,7 +353,7 @@
 
             <div class="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 shrink-0">
                 <i class="fa-solid fa-droplet text-sky-400 text-xs"></i>
-                <span class="text-[10px] text-slate-400 font-medium">UR</span>
+                <span class="text-[10px] text-slate-400 font-medium">Umidade</span>
                 <span id="tel-humidity" class="font-mono-tech text-xs font-bold text-sky-300">50%</span>
                 <span id="tel-dew" class="font-mono-tech text-[10px] text-cyan-300">(PO 14°)</span>
             </div>
@@ -358,7 +366,7 @@
 
             <div class="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 shrink-0">
                 <i class="fa-solid fa-bolt text-purple-400 text-xs"></i>
-                <span class="text-[10px] text-slate-400 font-medium">CAPE</span>
+                <span class="text-[10px] text-slate-400 font-medium">Energia</span>
                 <span id="tel-cape" class="font-mono-tech text-xs font-bold text-purple-300">320 J/kg</span>
             </div>
 
@@ -432,11 +440,11 @@
         <div id="sheet-scroll-body" class="flex-1 overflow-y-auto px-3 py-3 space-y-3">
 
             <!-- ================================================================= -->
-            <!-- ABA 1: ATMOSFERA E TERMODINÂMICA REAL                             -->
+            <!-- ABA 1: ATMOSFERA (SIMPLIFICADA PARA APRESENTAÇÃO ESCOLAR)         -->
             <!-- ================================================================= -->
             <div id="tab-content-clima" class="space-y-3">
                 <div>
-                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Cenários Meteorológicos</div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Climas Prontos</div>
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         <button onclick="applyPreset('sunny')" class="min-h-[44px] glass-card hover:bg-slate-800 active:scale-95 transition rounded-xl px-2.5 py-2 flex items-center justify-center gap-1.5 text-xs font-semibold text-amber-200 cursor-pointer">
                             <i class="fa-solid fa-sun text-amber-400"></i> Ensolarado
@@ -448,16 +456,16 @@
                             <i class="fa-solid fa-snowflake text-cyan-300"></i> Frente Fria
                         </button>
                         <button onclick="applyPreset('smog')" class="min-h-[44px] glass-card hover:bg-slate-800 active:scale-95 transition rounded-xl px-2.5 py-2 flex items-center justify-center gap-1.5 text-xs font-semibold text-yellow-200 cursor-pointer">
-                            <i class="fa-solid fa-smog text-yellow-400"></i> Inversão/Smog
+                            <i class="fa-solid fa-smog text-yellow-400"></i> Poluição Alta
                         </button>
                     </div>
                 </div>
 
-                <!-- Temperatura do Ar -->
+                <!-- Temperatura -->
                 <div class="glass-card rounded-2xl p-3">
                     <div class="flex justify-between items-center mb-2">
                         <label for="slider-temp" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                            <i class="fa-solid fa-temperature-high text-orange-400"></i> Temperatura Base (Vale)
+                            <i class="fa-solid fa-temperature-high text-orange-400"></i> Temperatura
                         </label>
                         <span id="val-temp" class="font-mono-tech text-xs font-extrabold text-orange-300 bg-orange-500/20 px-2.5 py-0.5 rounded-lg">25°C</span>
                     </div>
@@ -468,30 +476,30 @@
                     </div>
                 </div>
 
-                <!-- Ponto de Orvalho -->
+                <!-- Umidade -->
                 <div class="glass-card rounded-2xl p-3">
                     <div class="flex justify-between items-center mb-2">
                         <label for="slider-dew" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                            <i class="fa-solid fa-droplet text-cyan-400"></i> Ponto de Orvalho (Umidade Real)
+                            <i class="fa-solid fa-droplet text-cyan-400"></i> Umidade
                         </label>
-                        <span id="val-dew" class="font-mono-tech text-xs font-extrabold text-cyan-300 bg-cyan-500/20 px-2.5 py-0.5 rounded-lg">14°C</span>
+                        <span id="val-dew" class="font-mono-tech text-xs font-extrabold text-cyan-300 bg-cyan-500/20 px-2.5 py-0.5 rounded-lg">50% (14°C)</span>
                     </div>
                     <div class="flex items-center gap-2.5">
-                        <button type="button" onclick="nudgeSlider('slider-dew', -2)" class="step-btn" aria-label="Diminuir ponto de orvalho">−</button>
+                        <button type="button" onclick="nudgeSlider('slider-dew', -2)" class="step-btn" aria-label="Diminuir umidade">−</button>
                         <input type="range" id="slider-dew" min="-18" max="30" value="14" step="1">
-                        <button type="button" onclick="nudgeSlider('slider-dew', 2)" class="step-btn" aria-label="Aumentar ponto de orvalho">+</button>
+                        <button type="button" onclick="nudgeSlider('slider-dew', 2)" class="step-btn" aria-label="Aumentar umidade">+</button>
                     </div>
                     <div class="flex justify-between text-[10px] text-slate-400 mt-1.5">
-                        <span>Base Nuvem (LCL): <strong id="panel-lcl" class="text-slate-200">1375 m</strong></span>
-                        <span>CAPE: <strong id="panel-cape" class="text-purple-300">320 J/kg</strong></span>
+                        <span>Altura das Nuvens: <strong id="panel-lcl" class="text-slate-200">1375 m</strong></span>
+                        <span>Energia Tempestade: <strong id="panel-cape" class="text-purple-300">320 J/kg</strong></span>
                     </div>
                 </div>
 
-                <!-- Pressão Atmosférica -->
+                <!-- Pressão -->
                 <div class="glass-card rounded-2xl p-3">
                     <div class="flex justify-between items-center mb-2">
                         <label for="slider-press" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                            <i class="fa-solid fa-gauge-high text-sky-400"></i> Pressão ao Nível do Mar
+                            <i class="fa-solid fa-gauge-high text-sky-400"></i> Pressão
                         </label>
                         <span id="val-press" class="font-mono-tech text-xs font-extrabold text-sky-300 bg-sky-500/20 px-2.5 py-0.5 rounded-lg">1015 hPa</span>
                     </div>
@@ -501,16 +509,16 @@
                         <button type="button" onclick="nudgeSlider('slider-press', 5)" class="step-btn" aria-label="Aumentar pressão">+</button>
                     </div>
                     <div class="flex justify-between text-[10px] text-slate-400 mt-1.5">
-                        <span>960 hPa (Ciclone Profundo)</span>
-                        <span>1040 hPa (Alta Pressão)</span>
+                        <span>960 hPa (Chuva / Ciclone)</span>
+                        <span>1040 hPa (Tempo Firme)</span>
                     </div>
                 </div>
 
-                <!-- Velocidade do Vento -->
+                <!-- Vento -->
                 <div class="glass-card rounded-2xl p-3">
                     <div class="flex justify-between items-center mb-2">
                         <label for="slider-wind" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                            <i class="fa-solid fa-wind text-emerald-400"></i> Vento Sustentado
+                            <i class="fa-solid fa-wind text-emerald-400"></i> Vento
                         </label>
                         <span id="val-wind" class="font-mono-tech text-xs font-extrabold text-emerald-300 bg-emerald-500/20 px-2.5 py-0.5 rounded-lg">18 km/h</span>
                     </div>
@@ -525,7 +533,7 @@
                 <div class="glass-card rounded-2xl p-3">
                     <div class="flex justify-between items-center mb-2">
                         <label for="slider-dir" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                            <i class="fa-solid fa-compass text-purple-400"></i> Azimute de Origem
+                            <i class="fa-solid fa-compass text-purple-400"></i> Direção do Vento
                         </label>
                         <span id="val-dir" class="text-xs font-extrabold text-purple-300 bg-purple-500/20 px-2.5 py-0.5 rounded-lg">Leste (90°)</span>
                     </div>
@@ -536,11 +544,11 @@
                     </div>
                 </div>
 
-                <!-- Poluição & Aerossóis -->
+                <!-- Poluição -->
                 <div class="glass-card rounded-2xl p-3">
                     <div class="flex justify-between items-center mb-2">
                         <label for="slider-poll" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                            <i class="fa-solid fa-industry text-yellow-400"></i> Aerossóis & Emissões (GEE)
+                            <i class="fa-solid fa-industry text-yellow-400"></i> Poluição
                         </label>
                         <span id="val-poll" class="font-mono-tech text-xs font-extrabold text-yellow-300 bg-yellow-500/20 px-2.5 py-0.5 rounded-lg">10%</span>
                     </div>
@@ -553,14 +561,15 @@
             </div>
 
             <!-- ================================================================= -->
-            <!-- ABA 2: TEMPO SEVERO (CONVECÇÃO AUTO, SUPERCÉLULAS & TORNADOS)     -->
+            <!-- ABA 2: TEMPO SEVERO (SUPERCÉLULAS NO TOPO & TORNADOS NO FUNDO)     -->
             <!-- ================================================================= -->
             <div id="tab-content-tornados" class="hidden space-y-3">
+                <!-- BLOCO 1: SUPERCÉLULAS, TOPO DA NUVEM E CISALHAMENTO -->
                 <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-extrabold uppercase tracking-wider text-purple-300">Convecção & Mesociclone</span>
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-purple-300">Supercélula & Tempestades</span>
                     <div class="flex items-center gap-1.5">
                         <button id="btn-auto-convection" onclick="toggleAutoConvection()" class="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/50 transition cursor-pointer">
-                            <i class="fa-solid fa-fire-flame-simple mr-1"></i>Convecção Auto: ON
+                            <i class="fa-solid fa-fire-flame-simple mr-1"></i>Auto: ON
                         </button>
                         <span id="supercell-status-badge" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
                             Inativa
@@ -568,11 +577,62 @@
                     </div>
                 </div>
 
-                <!-- Monitor de Potencial Convectivo & Ciclo de Vida Espontâneo -->
+                <!-- Botões Principais de Supercélula -->
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-spawn-supercell" onclick="spawnRandomSupercell()" class="min-h-[48px] bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 active:scale-95 border border-purple-400/50 transition rounded-2xl px-3 py-2.5 flex items-center justify-center gap-2 text-xs font-extrabold text-white shadow-lg cursor-pointer">
+                        <i class="fa-solid fa-bolt-lightning text-amber-300 text-sm"></i>
+                        <span>Gerar Supercélula</span>
+                    </button>
+
+                    <button id="btn-dissipate-supercell" onclick="dissipateSupercell()" class="min-h-[48px] glass-card hover:bg-slate-800 active:scale-95 rounded-2xl px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-bold text-slate-200 transition cursor-pointer">
+                        <i class="fa-solid fa-cloud-sun text-sky-400"></i>
+                        <span>Dissipar Nuvens</span>
+                    </button>
+                </div>
+
+                <!-- Altura do Topo da Nuvem (Granizo) -->
+                <div class="glass-card rounded-2xl p-3">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="slider-cloud-height" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                            <i class="fa-solid fa-cloud-arrow-up text-blue-400"></i> Topo da Nuvem (Altura)
+                        </label>
+                        <span id="val-cloud-height" class="font-mono-tech text-xs font-extrabold text-blue-300 bg-blue-500/20 px-2 py-0.5 rounded-lg">10.0 km</span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <button type="button" onclick="nudgeSlider('slider-cloud-height', -0.5)" class="step-btn">−</button>
+                        <input type="range" id="slider-cloud-height" min="6" max="18" value="10" step="0.5">
+                        <button type="button" onclick="nudgeSlider('slider-cloud-height', 0.5)" class="step-btn">+</button>
+                    </div>
+                    <div class="flex justify-between items-center text-[10px] mt-1.5">
+                        <span class="text-slate-400">Corrente de Ar Subindo: <strong id="val-updraft" class="text-sky-300">12 m/s</strong></span>
+                        <span id="panel-hail-status" class="font-bold text-slate-400">Sem Granizo</span>
+                    </div>
+                </div>
+
+                <!-- Cisalhamento & Rotação -->
+                <div class="glass-card rounded-2xl p-3">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="slider-storm-rot" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                            <i class="fa-solid fa-hurricane text-purple-400"></i> Cisalhamento & Rotação
+                        </label>
+                        <span id="val-storm-rot" class="font-mono-tech text-xs font-extrabold text-purple-300 bg-purple-500/20 px-2 py-0.5 rounded-lg">20%</span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <button type="button" onclick="nudgeSlider('slider-storm-rot', -5)" class="step-btn">−</button>
+                        <input type="range" id="slider-storm-rot" min="0" max="100" value="20" step="1">
+                        <button type="button" onclick="nudgeSlider('slider-storm-rot', 5)" class="step-btn">+</button>
+                    </div>
+                    <div class="flex justify-between items-center text-[10px] mt-1.5">
+                        <span class="text-slate-400">Chance de formar Tornado:</span>
+                        <strong id="val-tornado-prob" class="font-mono-tech text-purple-300">0%</strong>
+                    </div>
+                </div>
+
+                <!-- Monitor de Potencial Convectivo & Ciclo de Vida -->
                 <div class="glass-card rounded-2xl p-3 border-purple-400/25 space-y-2">
                     <div class="flex items-center justify-between text-xs">
                         <span class="font-semibold text-slate-200 flex items-center gap-1.5">
-                            <i class="fa-solid fa-cloud-bolt text-amber-400"></i> Potencial Convectivo (Calor + CAPE)
+                            <i class="fa-solid fa-cloud-bolt text-amber-400"></i> Energia para Tempestades
                         </span>
                         <span id="ci-potential-label" class="font-mono-tech text-xs font-extrabold text-slate-300">Baixo (12%)</span>
                     </div>
@@ -594,100 +654,60 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-2">
-                    <button id="btn-spawn-supercell" onclick="spawnRandomSupercell()" class="col-span-2 min-h-[48px] bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 active:scale-95 border border-purple-400/50 transition rounded-2xl px-4 py-2.5 flex items-center justify-center gap-2 text-xs font-extrabold text-white shadow-lg cursor-pointer">
-                        <i class="fa-solid fa-bolt-lightning text-amber-300 text-sm"></i>
-                        Disparar Célula Convectiva Manual
-                    </button>
+                <!-- BLOCO 2 (NO FUNDO): GERAÇÃO DE TORNADOS E ESCALA FUJITA -->
+                <div class="pt-1 border-t border-slate-700/70 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-rose-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-tornado text-rose-400"></i> Controle de Tornados
+                        </span>
+                        <span class="text-[10px] text-slate-400">Escala EF0 a EF5</span>
+                    </div>
 
-                    <button id="btn-toggle-tornado" onclick="toggleManualTornado()" class="min-h-[44px] bg-rose-500/25 hover:bg-rose-500/35 active:scale-95 border border-rose-400/50 rounded-xl px-3 py-2 flex items-center justify-center gap-1.5 text-xs font-bold text-rose-200 transition cursor-pointer">
-                        <i class="fa-solid fa-tornado"></i>
+                    <button id="btn-toggle-tornado" onclick="toggleManualTornado()" class="w-full min-h-[48px] bg-gradient-to-r from-rose-600/80 to-red-600/80 hover:from-rose-500 hover:to-red-500 active:scale-95 border border-rose-400/60 rounded-2xl px-4 py-2.5 flex items-center justify-center gap-2 text-xs font-extrabold text-white shadow-lg transition cursor-pointer">
+                        <i class="fa-solid fa-tornado text-sm"></i>
                         <span id="btn-tornado-text">Gerar Tornado</span>
                     </button>
 
-                    <button id="btn-dissipate-supercell" onclick="dissipateSupercell()" class="min-h-[44px] glass-card hover:bg-slate-800 active:scale-95 rounded-xl px-3 py-2 flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-200 transition cursor-pointer">
-                        <i class="fa-solid fa-cloud-sun text-sky-400"></i>
-                        <span>Dissipar Células</span>
-                    </button>
-                </div>
-
-                <!-- Escala Fujita Aprimorada (EF0 - EF5) -->
-                <div class="glass-card rounded-2xl p-3 border-rose-500/30">
-                    <div class="flex justify-between items-center mb-2">
-                        <label for="slider-fujita" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                            <i class="fa-solid fa-gauge-max text-rose-400"></i> Escala Fujita Aprimorada
-                        </label>
-                        <span id="val-fujita" class="font-mono-tech text-xs font-extrabold text-rose-300 bg-rose-500/20 border border-rose-400/30 px-2 py-0.5 rounded-lg">EF2 (179-218 km/h)</span>
-                    </div>
-
-                    <div class="grid grid-cols-6 gap-1.5 mb-2.5">
-                        <button type="button" onclick="setFujita(0)" id="f-btn-0" class="fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-slate-800 border border-slate-700 text-slate-300 cursor-pointer">EF0</button>
-                        <button type="button" onclick="setFujita(1)" id="f-btn-1" class="fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-slate-800 border border-slate-700 text-slate-300 cursor-pointer">EF1</button>
-                        <button type="button" onclick="setFujita(2)" id="f-btn-2" class="fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-rose-500/35 border border-rose-400 text-white cursor-pointer">EF2</button>
-                        <button type="button" onclick="setFujita(3)" id="f-btn-3" class="fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-slate-800 border border-slate-700 text-slate-300 cursor-pointer">EF3</button>
-                        <button type="button" onclick="setFujita(4)" id="f-btn-4" class="fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-slate-800 border border-slate-700 text-slate-300 cursor-pointer">EF4</button>
-                        <button type="button" onclick="setFujita(5)" id="f-btn-5" class="fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-slate-800 border border-slate-700 text-slate-300 cursor-pointer">EF5</button>
-                    </div>
-                    <input type="range" id="slider-fujita" min="0" max="5" value="2" step="1">
-
-                    <p id="fujita-damage-desc" class="text-[11px] text-rose-200/95 mt-2 leading-snug bg-rose-950/45 rounded-xl p-2 border border-rose-500/20">
-                        <strong>EF2:</strong> Arranca árvores grandes pela raiz e destrói telhados/casas leves.
-                    </p>
-                </div>
-
-                <!-- Altura do Topo da Nuvem (Granizo) -->
-                <div class="glass-card rounded-2xl p-3">
-                    <div class="flex justify-between items-center mb-2">
-                        <label for="slider-cloud-height" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                            <i class="fa-solid fa-cloud-arrow-up text-blue-400"></i> Topo Cumulonimbus (Overshooting)
-                        </label>
-                        <span id="val-cloud-height" class="font-mono-tech text-xs font-extrabold text-blue-300 bg-blue-500/20 px-2 py-0.5 rounded-lg">10.0 km</span>
-                    </div>
-                    <div class="flex items-center gap-2.5">
-                        <button type="button" onclick="nudgeSlider('slider-cloud-height', -0.5)" class="step-btn">−</button>
-                        <input type="range" id="slider-cloud-height" min="6" max="18" value="10" step="0.5">
-                        <button type="button" onclick="nudgeSlider('slider-cloud-height', 0.5)" class="step-btn">+</button>
-                    </div>
-                    <div class="flex justify-between items-center text-[10px] mt-1.5">
-                        <span class="text-slate-400">Corrente Ascendente: <strong id="val-updraft" class="text-sky-300">12 m/s</strong></span>
-                        <span id="panel-hail-status" class="font-bold text-slate-400">Sem Granizo</span>
-                    </div>
-                </div>
-
-                <!-- Rotação do Mesociclone -->
-                <div class="glass-card rounded-2xl p-3">
-                    <div class="flex justify-between items-center mb-2">
-                        <label for="slider-storm-rot" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                            <i class="fa-solid fa-hurricane text-purple-400"></i> Cisalhamento & Rotação
-                        </label>
-                        <span id="val-storm-rot" class="font-mono-tech text-xs font-extrabold text-purple-300 bg-purple-500/20 px-2 py-0.5 rounded-lg">20%</span>
-                    </div>
-                    <div class="flex items-center gap-2.5">
-                        <button type="button" onclick="nudgeSlider('slider-storm-rot', -5)" class="step-btn">−</button>
-                        <input type="range" id="slider-storm-rot" min="0" max="100" value="20" step="1">
-                        <button type="button" onclick="nudgeSlider('slider-storm-rot', 5)" class="step-btn">+</button>
-                    </div>
-                    <div class="flex justify-between items-center text-[10px] mt-1.5">
-                        <span class="text-slate-400">Probabilidade de Tornadogênese:</span>
-                        <strong id="val-tornado-prob" class="font-mono-tech text-purple-300">0%</strong>
-                    </div>
-                </div>
-
-                <!-- Contadores de Destruição + Reconstrução -->
-                <div class="glass-card rounded-2xl p-3 flex items-center justify-between gap-2">
-                    <div class="space-y-1">
-                        <div class="text-[11px] text-slate-300 flex items-center gap-1.5">
-                            <i class="fa-solid fa-tree text-emerald-400 w-4"></i>
-                            <span>Árvores: <strong id="panel-trees-destroyed" class="text-white">0 / 0</strong></span>
+                    <!-- Escala Fujita Aprimorada (EF0 - EF5) -->
+                    <div class="glass-card rounded-2xl p-3 border-rose-500/30">
+                        <div class="flex justify-between items-center mb-2">
+                            <label for="slider-fujita" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                                <i class="fa-solid fa-gauge-max text-rose-400"></i> Força do Tornado (Fujita)
+                            </label>
+                            <span id="val-fujita" class="font-mono-tech text-xs font-extrabold text-rose-300 bg-rose-500/20 border border-rose-400/30 px-2 py-0.5 rounded-lg">EF2 (179-218 km/h)</span>
                         </div>
-                        <div class="text-[11px] text-slate-300 flex items-center gap-1.5">
-                            <i class="fa-solid fa-house-damage text-amber-400 w-4"></i>
-                            <span>Casas: <strong id="panel-houses-destroyed" class="text-white">0 / 0</strong></span>
+
+                        <div class="grid grid-cols-6 gap-1.5 mb-2.5">
+                            <button type="button" onclick="setFujita(0)" id="f-btn-0" class="fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-slate-800 border border-slate-700 text-slate-300 cursor-pointer">EF0</button>
+                            <button type="button" onclick="setFujita(1)" id="f-btn-1" class="fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-slate-800 border border-slate-700 text-slate-300 cursor-pointer">EF1</button>
+                            <button type="button" onclick="setFujita(2)" id="f-btn-2" class="fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-rose-500/35 border border-rose-400 text-white cursor-pointer">EF2</button>
+                            <button type="button" onclick="setFujita(3)" id="f-btn-3" class="fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-slate-800 border border-slate-700 text-slate-300 cursor-pointer">EF3</button>
+                            <button type="button" onclick="setFujita(4)" id="f-btn-4" class="fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-slate-800 border border-slate-700 text-slate-300 cursor-pointer">EF4</button>
+                            <button type="button" onclick="setFujita(5)" id="f-btn-5" class="fujita-pill min-h-[40px] rounded-xl text-xs font-extrabold bg-slate-800 border border-slate-700 text-slate-300 cursor-pointer">EF5</button>
                         </div>
+                        <input type="range" id="slider-fujita" min="0" max="5" value="2" step="1">
+
+                        <p id="fujita-damage-desc" class="text-[11px] text-rose-200/95 mt-2 leading-snug bg-rose-950/45 rounded-xl p-2 border border-rose-500/20">
+                            <strong>EF2:</strong> Arranca árvores grandes pela raiz e destrói telhados/casas leves.
+                        </p>
                     </div>
-                    <button onclick="rebuildWorld()" class="min-h-[44px] bg-emerald-500/25 hover:bg-emerald-500/35 active:scale-95 border border-emerald-400/50 rounded-xl px-3.5 py-2 text-xs font-bold text-emerald-200 flex items-center gap-1.5 cursor-pointer">
-                        <i class="fa-solid fa-hammer"></i> Reconstruir
-                    </button>
+
+                    <!-- Contadores de Destruição + Reconstrução -->
+                    <div class="glass-card rounded-2xl p-3 flex items-center justify-between gap-2">
+                        <div class="space-y-1">
+                            <div class="text-[11px] text-slate-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-tree text-emerald-400 w-4"></i>
+                                <span>Árvores: <strong id="panel-trees-destroyed" class="text-white">0 / 0</strong></span>
+                            </div>
+                            <div class="text-[11px] text-slate-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-house-damage text-amber-400 w-4"></i>
+                                <span>Casas: <strong id="panel-houses-destroyed" class="text-white">0 / 0</strong></span>
+                            </div>
+                        </div>
+                        <button onclick="rebuildWorld()" class="min-h-[44px] bg-emerald-500/25 hover:bg-emerald-500/35 active:scale-95 border border-emerald-400/50 rounded-xl px-3.5 py-2 text-xs font-bold text-emerald-200 flex items-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-hammer"></i> Reconstruir
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -915,7 +935,6 @@
 
             // UI e Ferramentas
             audioEnabled: false,
-            radarVisible: false,
             activeTab: 'clima',
             sheetSnap: 'half',
             probePoint: null
@@ -1101,6 +1120,15 @@
         let fireCount, fireGeo, fireMat, boltMeshes = [];
         let probeMarkerGroup, probeRingMesh;
         let sceneInitialized = false;
+
+        // Acumuladores contínuos de fase e estados suavizados para água, rajadas e árvores
+        let waterPhasePrimary = 0;
+        let waterPhaseCross = 0;
+        let smoothedWaterAmp = 0.04;
+        let waterNormalFrameSkip = 0;
+        let gustPhasePrimary = 0;
+        let gustPhaseSecondary = 1.7;
+        let smoothedWindSpeed = 18;
 
         const segmentCount = 12;
         const CAMERA_MAX_RADIUS = 168;
@@ -1361,6 +1389,12 @@
                     foliage,
                     origPos: new THREE.Vector3(x, y, z),
                     phase: Math.random() * Math.PI * 2,
+                    swayPhase: Math.random() * Math.PI * 2,
+                    swayFreq: 1.55 + Math.random() * 0.75,
+                    currentLeanX: 0,
+                    currentLeanZ: 0,
+                    velLeanX: 0,
+                    velLeanZ: 0,
                     scale,
                     health: 100 * scale,
                     maxHealth: 100 * scale,
@@ -1862,104 +1896,6 @@
             document.getElementById('probe-surface').textContent = surfaceText;
         }
 
-        // --- RADAR DOPPLER AO VIVO (DBZ + HOOK ECHO) ---
-        function toggleDopplerRadar() {
-            simState.radarVisible = !simState.radarVisible;
-            const panel = document.getElementById('doppler-panel');
-            const btn = document.getElementById('btn-radar');
-            if (simState.radarVisible) {
-                panel.classList.remove('hidden');
-                btn.classList.add('border-emerald-400', 'bg-emerald-500/20');
-            } else {
-                panel.classList.add('hidden');
-                btn.classList.remove('border-emerald-400', 'bg-emerald-500/20');
-            }
-        }
-
-        function renderDopplerRadar(elapsedTime) {
-            if (!simState.radarVisible) return;
-            const canvas = document.getElementById('doppler-canvas');
-            if (!canvas) return;
-            const ctx = canvas.getContext('2d');
-            const w = canvas.width;
-            const h = canvas.height;
-            const cx = w / 2;
-            const cy = h / 2;
-
-            ctx.fillStyle = '#030712';
-            ctx.fillRect(0, 0, w, h);
-
-            ctx.strokeStyle = 'rgba(56, 189, 248, 0.18)';
-            ctx.lineWidth = 1;
-            [0.33, 0.66, 0.96].forEach(r => {
-                ctx.beginPath();
-                ctx.arc(cx, cy, cx * r, 0, Math.PI * 2);
-                ctx.stroke();
-            });
-            ctx.beginPath();
-            ctx.moveTo(0, cy); ctx.lineTo(w, cy);
-            ctx.moveTo(cx, 0); ctx.lineTo(cx, h);
-            ctx.stroke();
-
-            if (simState.rainIntensity > 0.05 || simState.snowIntensity > 0.05) {
-                const intensity = Math.max(simState.rainIntensity, simState.snowIntensity);
-                const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, cx * 0.95);
-                grad.addColorStop(0, `rgba(16, 185, 129, ${intensity * 0.45})`);
-                grad.addColorStop(0.65, `rgba(56, 189, 248, ${intensity * 0.35})`);
-                grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-                ctx.fillStyle = grad;
-                ctx.fillRect(0, 0, w, h);
-            }
-
-            if (simState.supercellActive) {
-                const sx = cx + (simState.supercellPos.x / 65) * cx;
-                const sy = cy + (simState.supercellPos.y / 65) * cy;
-                const scRad = 22 + (simState.cloudTopHeight - 6) * 1.6;
-
-                const scGrad = ctx.createRadialGradient(sx, sy, 2, sx, sy, scRad);
-                scGrad.addColorStop(0, simState.hailIntensity > 0.1 ? 'rgba(217, 70, 239, 0.95)' : 'rgba(239, 68, 68, 0.92)');
-                scGrad.addColorStop(0.45, 'rgba(245, 158, 11, 0.85)');
-                scGrad.addColorStop(0.78, 'rgba(16, 185, 129, 0.55)');
-                scGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
-                ctx.fillStyle = scGrad;
-                ctx.beginPath();
-                ctx.arc(sx, sy, scRad, 0, Math.PI * 2);
-                ctx.fill();
-
-                if (simState.stormRotation >= 50 || simState.tornadoActive) {
-                    ctx.strokeStyle = simState.tornadoActive ? '#f43f5e' : '#fbbf24';
-                    ctx.lineWidth = 4;
-                    ctx.beginPath();
-                    ctx.arc(sx - scRad * 0.35, sy + scRad * 0.38, scRad * 0.36, 0.2, Math.PI * 1.45);
-                    ctx.stroke();
-                }
-            }
-
-            // Núcleos convectivos secundários no Radar Doppler
-            for (let i = 0; i < simState.secondaryCells.length; i++) {
-                const cell = simState.secondaryCells[i];
-                const nx = cx + (cell.x / 65) * cx;
-                const ny = cy + (cell.z / 65) * cy;
-                const nRad = 10 + cell.intensity * 14;
-                const nGrad = ctx.createRadialGradient(nx, ny, 1, nx, ny, nRad);
-                nGrad.addColorStop(0, cell.intensity > 0.72 ? 'rgba(239, 68, 68, 0.9)' : 'rgba(245, 158, 11, 0.85)');
-                nGrad.addColorStop(0.6, 'rgba(16, 185, 129, 0.55)');
-                nGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
-                ctx.fillStyle = nGrad;
-                ctx.beginPath();
-                ctx.arc(nx, ny, nRad, 0, Math.PI * 2);
-                ctx.fill();
-            }
-
-            const sweepAngle = (elapsedTime * 2.2) % (Math.PI * 2);
-            ctx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(cx, cy);
-            ctx.lineTo(cx + Math.cos(sweepAngle) * cx, cy + Math.sin(sweepAngle) * cy);
-            ctx.stroke();
-        }
-
         // --- RAIOS RAMIFICADOS + ATRASO ACÚSTICO DO TROVÃO ---
         function triggerLightning() {
             if (simState.isPaused) return;
@@ -2072,12 +2008,12 @@
             const btn = document.getElementById('btn-auto-convection');
             if (simState.autoConvection) {
                 btn.className = "text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/50 transition cursor-pointer";
-                btn.innerHTML = '<i class="fa-solid fa-fire-flame-simple mr-1"></i>Convecção Auto: ON';
-                showBanner("Iniciação Convectiva Automática ativada", "fa-cloud-bolt text-emerald-300");
+                btn.innerHTML = '<i class="fa-solid fa-fire-flame-simple mr-1"></i>Auto: ON';
+                showBanner("Formação automática de tempestades ativada", "fa-cloud-bolt text-emerald-300");
             } else {
                 btn.className = "text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700 transition cursor-pointer";
-                btn.innerHTML = '<i class="fa-solid fa-power-off mr-1"></i>Convecção Auto: OFF';
-                showBanner("Iniciação Convectiva Automática desativada", "fa-power-off text-slate-400");
+                btn.innerHTML = '<i class="fa-solid fa-power-off mr-1"></i>Auto: OFF';
+                showBanner("Formação automática de tempestades desativada", "fa-power-off text-slate-400");
             }
         }
 
@@ -2279,7 +2215,7 @@
         function spawnRandomSupercell() {
             createOrganicStorm(true);
             const ps = simState.primaryStorm;
-            showBanner(`Célula disparada: ${ps.archetypeName}`, "fa-bolt-lightning text-purple-300");
+            showBanner(`Supercélula gerada: ${ps.archetypeName}`, "fa-bolt-lightning text-purple-300");
         }
 
         function dissipateSupercell() {
@@ -2296,7 +2232,7 @@
             const activeCard = document.getElementById('active-storm-card');
             if (activeCard) activeCard.classList.add('hidden');
             updateSupercellUI();
-            showBanner("Células convectivas e vórtices dissipados.", "fa-cloud-sun text-sky-300");
+            showBanner("Supercélula e nuvens carregadas dissipadas.", "fa-cloud-sun text-sky-300");
         }
 
         function toggleManualTornado() {
@@ -2316,7 +2252,7 @@
                 simState.tornadoFormation = 0.2;
             } else {
                 simState.tornadoCooldown = 8.0;
-                showBanner("Funil recolhido para o mesociclone.", "fa-wind text-slate-300");
+                showBanner("Tornado recolhido para a nuvem.", "fa-wind text-slate-300");
             }
             updateSupercellUI();
         }
@@ -2326,6 +2262,10 @@
                 t.destroyed = false;
                 t.health = t.maxHealth;
                 t.flyingTime = 0;
+                t.currentLeanX = 0;
+                t.currentLeanZ = 0;
+                t.velLeanX = 0;
+                t.velLeanZ = 0;
                 t.group.visible = true;
                 t.group.position.copy(t.origPos);
                 t.group.rotation.set(0, 0, 0);
@@ -2724,30 +2664,31 @@
 
             if (type === 'sunny') {
                 sTemp.value = 26; sDew.value = 12; sPress.value = 1024; sWind.value = 14; sDir.value = 90; sPoll.value = 8;
-                if (!silent) showBanner("Dia Ensolarado e Alta Pressão", "fa-sun text-amber-400");
+                if (!silent) showBanner("Dia Ensolarado e Tempo Firme", "fa-sun text-amber-400");
             } else if (type === 'storm') {
                 sTemp.value = 30; sDew.value = 24; sPress.value = 974; sWind.value = 78; sDir.value = 45; sPoll.value = 15;
-                if (!silent) showBanner("Instabilidade Severa e Alto CAPE!", "fa-cloud-bolt text-sky-400");
+                if (!silent) showBanner("Ar Quente, Úmido e Pressão Baixa: Tempestade!", "fa-cloud-bolt text-sky-400");
             } else if (type === 'coldfront') {
                 sTemp.value = 4; sDew.value = 2; sPress.value = 992; sWind.value = 68; sDir.value = 180; sPoll.value = 5;
                 if (!silent) showBanner("Frente Fria Polar avançando do Sul!", "fa-snowflake text-cyan-300");
             } else if (type === 'smog') {
                 sTemp.value = 31; sDew.value = 10; sPress.value = 1032; sWind.value = 4; sDir.value = 120; sPoll.value = 92;
-                if (!silent) showBanner("Inversão Térmica e Concentração de Poluentes!", "fa-smog text-yellow-400");
+                if (!silent) showBanner("Poluição Alta e Pouco Vento!", "fa-smog text-yellow-400");
             }
 
             syncControlsToState();
         }
 
         function getCardinalDirection(deg) {
-            const dirs = ['Norte', 'Nordeste', 'Leste', 'Sudeste', 'Sul (Polar)', 'Sudoeste', 'Oeste', 'Noroeste'];
+            const dirs = ['Norte', 'Nordeste', 'Leste', 'Sudeste', 'Sul', 'Sudoeste', 'Oeste', 'Noroeste'];
             const idx = Math.round(((deg % 360) / 45)) % 8;
             return `${dirs[idx]} (${deg}°)`;
         }
 
         function updateSliderLabels() {
             document.getElementById('val-temp').textContent = `${simState.baseTemp}°C`;
-            document.getElementById('val-dew').textContent = `${simState.dewPoint}°C`;
+            const previewRh = Math.round(calcRelativeHumidity(simState.baseTemp, simState.dewPoint));
+            document.getElementById('val-dew').textContent = `${previewRh}% (${simState.dewPoint}°C)`;
             document.getElementById('val-press').textContent = `${simState.pressure} hPa`;
             document.getElementById('val-wind').textContent = `${simState.windSpeed} km/h`;
             document.getElementById('val-dir').textContent = getCardinalDirection(simState.windDir);
@@ -2821,7 +2762,6 @@
         });
 
         document.getElementById('btn-reset-cam').addEventListener('click', resetCameraView);
-        document.getElementById('btn-rebuild-top').addEventListener('click', rebuildWorld);
 
         // =========================================================================
         // FÍSICA DA SUPERCÉLULA, GRANIZO, TORNADO E DESTRUIÇÃO
@@ -3071,10 +3011,10 @@
             return { x: -Math.sin(rad), z: Math.cos(rad) };
         }
 
-        function updateWindStreaksAndInstruments(dt, elapsedTime, flowDir, gustWindSpeed, windVx, windVz) {
-            if (anemometerCups) anemometerCups.rotation.y += dt * (0.6 + gustWindSpeed * 0.28);
+        function updateWindStreaksAndInstruments(dt, dtVisual, flowDir, gustWindSpeed, windVx, windVz) {
+            if (anemometerCups) anemometerCups.rotation.y += dtVisual * (0.6 + gustWindSpeed * 0.26);
             if (windSockGroup) {
-                windSockGroup.rotation.y = Math.atan2(flowDir.x, flowDir.z) + Math.sin(elapsedTime * 5.5) * 0.08;
+                windSockGroup.rotation.y = Math.atan2(flowDir.x, flowDir.z) + Math.sin(gustPhaseSecondary * 2.1) * 0.06;
                 const liftFactor = Math.min(1, gustWindSpeed / 65);
                 windSockGroup.children[1].rotation.x = Math.PI / 2 + (1 - liftFactor) * 0.65;
             }
@@ -3091,9 +3031,9 @@
                 const cIdx = i * 3;
                 const pIdx = i * 6;
                 const sp = windStreakSpeeds[i];
-                const turb = Math.sin(elapsedTime * 2.4 + i) * 0.45 * normWind;
-                centers[cIdx] += (windVx * 1.45 * sp - flowDir.z * turb) * dt;
-                centers[cIdx + 2] += (windVz * 1.45 * sp + flowDir.x * turb) * dt;
+                const turb = Math.sin(gustPhasePrimary * 1.4 + i) * 0.35 * normWind;
+                centers[cIdx] += (windVx * 1.45 * sp - flowDir.z * turb) * dtVisual;
+                centers[cIdx + 2] += (windVz * 1.45 * sp + flowDir.x * turb) * dtVisual;
 
                 if (centers[cIdx] > 65) centers[cIdx] -= 130;
                 if (centers[cIdx] < -65) centers[cIdx] += 130;
@@ -3101,7 +3041,7 @@
                 if (centers[cIdx + 2] < -65) centers[cIdx + 2] += 130;
 
                 const cx = centers[cIdx];
-                const cy = centers[cIdx + 1] + Math.sin(elapsedTime * 3.1 + i * 0.7) * 0.12 * normWind;
+                const cy = centers[cIdx + 1] + Math.sin(gustPhaseSecondary * 1.8 + i * 0.7) * 0.10 * normWind;
                 const cz = centers[cIdx + 2];
 
                 pos[pIdx] = cx - flowDir.x * streakLen * 0.5;
@@ -3114,25 +3054,107 @@
             windStreakGeo.attributes.position.needsUpdate = true;
         }
 
-        function updateWaterWaves(elapsedTime, flowDir, gustWindSpeed) {
+        function updateWaterWaves(dtVisual, flowDir, windSpeed) {
             if (!waterGeo || !waterBasePos) return;
-            const pos = waterGeo.attributes.position.array;
-            const amp = simState.freezeLevel >= 0.85 ? 0 : (0.04 + (gustWindSpeed / 120) * 0.36) * (1 - simState.freezeLevel);
 
-            for (let i = 0; i < pos.length; i += 3) {
-                const x = waterBasePos[i];
-                const z = waterBasePos[i + 2];
-                if (Math.abs(x) < 95 && Math.abs(z) < 95 && amp > 0.005) {
-                    const phase = (x * flowDir.x + z * flowDir.z) * 0.38 - elapsedTime * (2.2 + gustWindSpeed * 0.06);
-                    pos[i + 1] = Math.sin(phase) * amp + Math.cos(x * 0.25 + elapsedTime * 1.7) * (amp * 0.4);
-                } else {
+            const normWind = Math.min(1, Math.max(0, windSpeed / 120));
+            const targetAmp = simState.freezeLevel >= 0.85
+                ? 0
+                : (0.03 + normWind * 0.32) * (1 - simState.freezeLevel);
+
+            const ampSmoothing = Math.min(1, dtVisual * 2.2);
+            smoothedWaterAmp += (targetAmp - smoothedWaterAmp) * ampSmoothing;
+
+            waterPhasePrimary += dtVisual * (1.75 + normWind * 2.35);
+            waterPhaseCross += dtVisual * (1.15 + normWind * 1.65);
+
+            const TWO_PI_100 = Math.PI * 200;
+            if (waterPhasePrimary > TWO_PI_100) waterPhasePrimary -= TWO_PI_100;
+            if (waterPhaseCross > TWO_PI_100) waterPhaseCross -= TWO_PI_100;
+
+            const pos = waterGeo.attributes.position.array;
+            const perpX = -flowDir.z;
+            const perpZ = flowDir.x;
+
+            if (smoothedWaterAmp > 0.003) {
+                const amp1 = smoothedWaterAmp;
+                const amp2 = smoothedWaterAmp * 0.42;
+                const amp3 = smoothedWaterAmp * 0.18;
+
+                for (let i = 0; i < pos.length; i += 3) {
+                    const x = waterBasePos[i];
+                    const z = waterBasePos[i + 2];
+                    if (Math.abs(x) < 105 && Math.abs(z) < 105) {
+                        const alongWind = x * flowDir.x + z * flowDir.z;
+                        const crossWind = x * perpX + z * perpZ;
+
+                        const w1 = Math.sin(alongWind * 0.34 - waterPhasePrimary) * amp1;
+                        const w2 = Math.sin((alongWind * 0.22 + crossWind * 0.28) - waterPhaseCross) * amp2;
+                        const w3 = Math.cos((alongWind * 0.55 - crossWind * 0.19) - waterPhasePrimary * 1.35) * amp3;
+
+                        pos[i + 1] = w1 + w2 + w3;
+                    } else {
+                        pos[i + 1] = 0;
+                    }
+                }
+            } else {
+                for (let i = 0; i < pos.length; i += 3) {
                     pos[i + 1] = 0;
                 }
             }
+
             waterGeo.attributes.position.needsUpdate = true;
+
+            waterNormalFrameSkip = (waterNormalFrameSkip + 1) % 2;
+            if (waterNormalFrameSkip === 0) {
+                waterGeo.computeVertexNormals();
+            }
         }
 
-        function updateAtmosphere(dt, elapsedTime) {
+        function updateTreesPhysics(dtVisual, flowDir, windSpeed) {
+            if (!trees || trees.length === 0) return;
+
+            const normWind = Math.min(1, Math.max(0, windSpeed / 120));
+            const steadyLean = Math.pow(normWind, 1.15) * 0.32;
+            const swayAmp = (0.008 + normWind * 0.11);
+
+            const stiffness = 14.0;
+            const damping = 5.4;
+            const stepDt = Math.min(dtVisual, 0.04);
+
+            for (let i = 0; i < trees.length; i++) {
+                const t = trees[i];
+                if (t.destroyed) continue;
+
+                t.swayPhase += stepDt * t.swayFreq * (0.85 + normWind * 1.25);
+                if (t.swayPhase > Math.PI * 200) t.swayPhase -= Math.PI * 200;
+
+                const harmonic1 = Math.sin(t.swayPhase);
+                const harmonic2 = Math.sin(t.swayPhase * 0.47 + t.phase) * 0.45;
+                const crossOsc = Math.cos(t.swayPhase * 0.73 + t.phase) * (swayAmp * 0.48);
+
+                const totalAlongWind = steadyLean + (harmonic1 + harmonic2) * swayAmp;
+
+                const targetRotZ = -flowDir.x * totalAlongWind - flowDir.z * crossOsc;
+                const targetRotX = flowDir.z * totalAlongWind - flowDir.x * crossOsc;
+
+                const accelZ = (targetRotZ - t.currentLeanZ) * stiffness - t.velLeanZ * damping;
+                const accelX = (targetRotX - t.currentLeanX) * stiffness - t.velLeanX * damping;
+
+                t.velLeanZ += accelZ * stepDt;
+                t.velLeanX += accelX * stepDt;
+
+                t.currentLeanZ += t.velLeanZ * stepDt;
+                t.currentLeanX += t.velLeanX * stepDt;
+
+                t.group.rotation.z = t.currentLeanZ;
+                t.group.rotation.x = t.currentLeanX;
+            }
+        }
+
+        function updateAtmosphere(dt, elapsedTime, realDt = 0.016) {
+            const dtVisual = Math.min(realDt, 0.05) * (simState.isPaused ? 0 : Math.min(simState.timeSpeed, 1.8));
+
             const angleDiffSouth = Math.abs(((simState.windDir - 180 + 540) % 360) - 180);
             const isPolarWind = angleDiffSouth <= 50 && simState.windSpeed >= 28;
 
@@ -3144,8 +3166,13 @@
                 if (simState.coldFrontProgress <= 0.05) simState.isColdFrontActive = false;
             }
 
-            const gustFactor = 1 + Math.sin(elapsedTime * 1.35) * 0.14 + Math.sin(elapsedTime * 3.4) * 0.07;
-            const effectiveWindSpeed = simState.windSpeed * gustFactor;
+            gustPhasePrimary += dtVisual * 1.15;
+            gustPhaseSecondary += dtVisual * 2.45;
+            const gustFactor = 1 + Math.sin(gustPhasePrimary) * 0.12 + Math.sin(gustPhaseSecondary) * 0.05;
+            const targetEffectiveWind = simState.windSpeed * gustFactor;
+
+            smoothedWindSpeed += (targetEffectiveWind - smoothedWindSpeed) * Math.min(1, dtVisual * 3.5);
+            const effectiveWindSpeed = smoothedWindSpeed;
 
             // Ciclo Astronômico
             const dNow = new Date(simState.simDateMs);
@@ -3256,7 +3283,7 @@
             const windVx = flowDir.x * windSpeedUnits;
             const windVz = flowDir.z * windSpeedUnits;
 
-            updateWaterWaves(elapsedTime, flowDir, effectiveWindSpeed);
+            updateWaterWaves(dtVisual, flowDir, effectiveWindSpeed);
 
             const skyDay = new THREE.Color(0x38bdf8);
             const skyTwilight = new THREE.Color(0xf97316);
@@ -3308,8 +3335,8 @@
 
             const cloudBaseY3D = 18 + (simState.lclMeters / 3500) * 16;
             clouds.forEach((c, idx) => {
-                c.group.position.x += windVx * dt * c.speedFactor;
-                c.group.position.z += windVz * dt * c.speedFactor;
+                c.group.position.x += windVx * dtVisual * c.speedFactor;
+                c.group.position.z += windVz * dtVisual * c.speedFactor;
                 c.group.position.y = cloudBaseY3D + (idx % 4) * 1.4;
 
                 if (c.group.position.x > 65) c.group.position.x -= 130;
@@ -3327,7 +3354,7 @@
                 c.mat.color.copy(cloudColor);
             });
 
-            updateWindStreaksAndInstruments(dt, elapsedTime, flowDir, effectiveWindSpeed, windVx, windVz);
+            updateWindStreaksAndInstruments(dt, dtVisual, flowDir, effectiveWindSpeed, windVx, windVz);
             updateSupercellAndTornado(dt, elapsedTime, windVx, windVz);
 
             if (simState.coldFrontProgress > 0.02) {
@@ -3339,20 +3366,13 @@
                 coldFrontMat.opacity = 0;
             }
 
-            const leanBase = (effectiveWindSpeed / 120) * 0.34;
-            trees.forEach(t => {
-                if (t.destroyed) return;
-                const gustSway = leanBase + Math.sin(elapsedTime * (2.2 + effectiveWindSpeed * 0.07) + t.phase) * (leanBase * 0.42);
-                t.group.rotation.z = -flowDir.x * gustSway;
-                t.group.rotation.x = flowDir.z * gustSway;
-            });
+            updateTreesPhysics(dtVisual, flowDir, effectiveWindSpeed);
 
-            updatePrecipitation(dt, windVx, windVz);
+            updatePrecipitation(dtVisual, windVx, windVz);
             updateForestFire(dt);
 
             updateTelemetryUI(effectivePoll, sunElevation);
             updateProbeCardUI();
-            renderDopplerRadar(elapsedTime);
             evaluateDefesaCivilRS(effectivePoll);
 
             const tornadoAudioPower = simState.tornadoActive ? (0.35 + (simState.fujitaLevel / 5) * 0.65) : 0;
@@ -3578,7 +3598,7 @@
                 condEl.className = "text-xs font-semibold text-sky-300 truncate";
                 iconEl.className = "fa-solid fa-cloud-showers-heavy text-base text-sky-300";
             } else if (effectivePoll > 60) {
-                condEl.textContent = "Alerta de Smog Urbano";
+                condEl.textContent = "Alerta de Poluição Urbana";
                 condEl.className = "text-xs font-semibold text-yellow-400 truncate";
                 iconEl.className = "fa-solid fa-smog text-base text-yellow-300";
             } else if (simState.cloudDensity > 0.45) {
@@ -3675,7 +3695,7 @@
             d.setHours(targetHour, 0, 0, 0);
             simState.simDateMs = d.getTime();
             updateTimeSidebarUI();
-            if (sceneInitialized) updateAtmosphere(0.016, simState.simElapsedTime);
+            if (sceneInitialized) updateAtmosphere(0.016, simState.simElapsedTime, 0.016);
             const labels = { 6: 'Amanhecer (06:00)', 12: 'Meio-dia (12:00)', 18: 'Entardecer (18:00)', 22: 'Noite (22:00)' };
             showBanner(`Horário ajustado: ${labels[targetHour] || targetHour + ':00'}`, 'fa-clock text-sky-300');
         }
@@ -3827,7 +3847,18 @@
             syncControlsToState();
         }
 
+        function startGame() {
+            const overlay = document.getElementById('start-menu-overlay');
+            if (!overlay) return;
+            overlay.style.opacity = '0';
+            overlay.style.pointerEvents = 'none';
+            setTimeout(() => {
+                overlay.style.display = 'none';
+            }, 500);
+        }
+
         // Expõe explicitamente todas as funções interativas no escopo global (window)
+        window.startGame = startGame;
         window.switchMobileTab = switchMobileTab;
         window.setSheetSnap = setSheetSnap;
         window.nudgeSlider = nudgeSlider;
@@ -3838,69 +3869,54 @@
         window.applyPreset = applyPreset;
         window.toggleAutoConvection = toggleAutoConvection;
         window.spawnRandomSupercell = spawnRandomSupercell;
-        window.toggleManualTornado = toggleManualTornado;
         window.dissipateSupercell = dissipateSupercell;
+        window.toggleManualTornado = toggleManualTornado;
         window.rebuildWorld = rebuildWorld;
-        window.toggleDopplerRadar = toggleDopplerRadar;
         window.closeProbeCard = closeProbeCard;
 
-        // --- RESPONSIVIDADE & LOOP PRINCIPAL ---
+        let lastFrameTime = performance.now();
+        function animate(now) {
+            requestAnimationFrame(animate);
+            if (!sceneInitialized || !renderer || !scene || !camera) return;
+
+            const realDt = Math.min((now - lastFrameTime) / 1000, 0.1);
+            lastFrameTime = now;
+
+            updateKeyboardCamera(realDt);
+            controls.update();
+            enforceCameraCollision();
+
+            if (!simState.isPaused) {
+                const simDt = realDt * simState.timeSpeed;
+                simState.simElapsedTime += simDt;
+                simState.simDateMs += simDt * 300000;
+                updateTimeSidebarUI();
+                updateAtmosphere(simDt, simState.simElapsedTime, realDt);
+            }
+
+            renderer.render(scene, camera);
+        }
+
         function handleResize() {
             if (!camera || !renderer) return;
             camera.fov = getResponsiveFov();
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.5 : 2));
         }
 
         window.addEventListener('resize', handleResize);
         window.addEventListener('orientationchange', () => setTimeout(handleResize, 120));
 
-        let clock = null;
-
-        function animate() {
-            requestAnimationFrame(animate);
-            if (!sceneInitialized || !clock) return;
-            const realDt = Math.min(clock.getDelta(), 0.1);
-
-            updateKeyboardCamera(realDt);
-
-            if (!simState.isPaused) {
-                const simDt = realDt * simState.timeSpeed;
-                simState.simElapsedTime += simDt;
-                simState.simDateMs += simDt * 15 * 60 * 1000;
-                updateTimeSidebarUI();
-
-                radarDome.rotation.y += simDt * (0.5 + simState.windSpeed * 0.05);
-                updateAtmosphere(simDt, simState.simElapsedTime);
-            } else {
-                audioEngine.update(0, 0, 0, 0, simState.audioEnabled, true);
-            }
-
-            controls.update();
-            enforceCameraCollision();
-            renderer.render(scene, camera);
-        }
-
-        function bootstrapSimulator() {
-            if (typeof window.THREE === 'undefined') {
-                setTimeout(bootstrapSimulator, 100);
-                return;
-            }
+        window.onload = function () {
             init3DScene();
-            clock = new THREE.Clock();
-            updateTimeSidebarUI();
             syncControlsToState();
+            updateTimeSidebarUI();
             updateDestructionCounters();
-            evaluateDefesaCivilRS(simState.pollution);
-            animate();
-        }
-
-        if (document.readyState === 'complete') {
-            bootstrapSimulator();
-        } else {
-            window.addEventListener('load', bootstrapSimulator);
-        }
+            applyPreset('sunny', true);
+            animate(performance.now());
+        };
     </script>
 </body>
 </html>
